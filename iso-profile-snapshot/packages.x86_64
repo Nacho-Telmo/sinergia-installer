@@ -9,7 +9,6 @@ bind
 bolt
 brltty
 btrfs-progs
-clonezilla
 cloud-init
 cryptsetup
 darkhttpd
