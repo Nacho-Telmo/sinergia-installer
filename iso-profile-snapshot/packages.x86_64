@@ -129,7 +129,6 @@ zsh
 chaotic-keyring
 chaotic-mirrorlist
 sinergia-keyring
-
 # Entorno gráfico KDE Plasma + SDDM (base liviana)
 plasma-desktop
 plasma-pa
@@ -163,39 +162,24 @@ ventoy-bin
 kde-gtk-config
 breeze-gtk
 kdeplasma-addons
-
-
 # Red y audio
 networkmanager
 pipewire
 pipewire-pulse
 wireplumber
-
 # Instalador offline y arranque
 python
 python-pyqt6
-squashfs-tools
-arch-install-scripts
-grub
-efibootmgr
-dosfstools
-e2fsprogs
-btrfs-progs
-
 # Drivers de video y aceleración gráfica (Mesa / Vulkan)
 mesa
 vulkan-radeon
 vulkan-intel
 vulkan-nouveau
 vulkan-virtio
-
 # Microcódigos de CPU
-amd-ucode
-intel-ucode
 firefox
 spectacle
 vortex-dark-icons
-
 base-devel
 qt5-base
 os-prober

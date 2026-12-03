@@ -7,8 +7,10 @@ iso_publisher="Sinergia Comunidad Linuxera <https://github.com/Nacho-Telmo>"
 iso_application="Sinergia Linux Live/Install DVD"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"
-bootmodes=('bios.syslinux'
-           'uefi.systemd-boot')
+bootmodes=('bios.syslinux.mbr'
+           'bios.syslinux.eltorito'
+           'uefi-x64.grub.esp'
+           'uefi-x64.grub.eltorito')
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M' '-processors' '12')

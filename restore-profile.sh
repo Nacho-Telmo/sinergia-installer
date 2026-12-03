@@ -763,3 +763,62 @@ Theme=org.sinergia.desktop
 Engine=KSplashQML
 EOF_XDG_KSPLASH
 chmod 0644 "${AIROOTFS_DIR}/etc/xdg/ksplashrc"
+
+# --- SINERGIA_SPANISH_LIVE: Idioma español y teclado en español en el Live ---
+install -d -m 0755 "${AIROOTFS_DIR}/etc" "${AIROOTFS_DIR}/etc/X11/xorg.conf.d" "${AIROOTFS_DIR}/usr/local/bin" "${AIROOTFS_DIR}/etc/xdg/autostart"
+
+cat >| "${AIROOTFS_DIR}/etc/locale.gen" <<'EOF_LOCALE_GEN'
+es_AR.UTF-8 UTF-8
+es_ES.UTF-8 UTF-8
+en_US.UTF-8 UTF-8
+EOF_LOCALE_GEN
+
+cat >| "${AIROOTFS_DIR}/etc/vconsole.conf" <<'EOF_VCONSOLE'
+KEYMAP=es
+EOF_VCONSOLE
+
+cat >| "${AIROOTFS_DIR}/etc/X11/xorg.conf.d/00-keyboard.conf" <<'EOF_X11_KBD'
+Section "InputClass"
+Identifier "system-keyboard"
+MatchIsKeyboard "on"
+Option "XkbLayout" "es"
+Option "XkbModel" "pc105"
+EndSection
+EOF_X11_KBD
+
+cat >| "${AIROOTFS_DIR}/usr/local/bin/sinergia-live-keyboard" <<'EOF_LIVE_KBD'
+#!/usr/bin/env bash
+[ -d /run/archiso/bootmnt ] || exit 0
+if command -v setxkbmap >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+setxkbmap es 2>/dev/null || true
+fi
+EOF_LIVE_KBD
+chmod 0755 "${AIROOTFS_DIR}/usr/local/bin/sinergia-live-keyboard"
+
+cat >| "${AIROOTFS_DIR}/etc/xdg/autostart/sinergia-live-keyboard.desktop" <<'EOF_KBD_AUTOSTART'
+[Desktop Entry]
+Type=Application
+Name=Sinergia Live Keyboard (ES)
+Exec=/usr/local/bin/sinergia-live-keyboard
+Terminal=false
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=1
+EOF_KBD_AUTOSTART
+
+if command -v locale-gen >/dev/null 2>&1; then
+locale-gen --config "${AIROOTFS_DIR}/etc/locale.gen" --output-dir "${AIROOTFS_DIR}/usr/lib/locale" 2>/dev/null || true
+fi
+
+# --- SINERGIA_SKIP_WELCOME_LIVE: No mostrar sinergia-welcome durante la sesión Live ---
+install -d -m 0755 "${AIROOTFS_DIR}/etc/xdg/autostart"
+cat >| "${AIROOTFS_DIR}/etc/xdg/autostart/sinergia-welcome.desktop" <<'EOF_WELCOME_LIVE_DESK'
+[Desktop Entry]
+Type=Application
+Name=Sinergia Welcome
+Comment=Pantalla de bienvenida de Sinergia Linux
+Exec=/bin/sh -c '[ -d /run/archiso/bootmnt ] && [ "${SINERGIA_FORCE_WELCOME:-0}" != "1" ] && exit 0; exec /usr/bin/sinergia-welcome'
+Terminal=false
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+EOF_WELCOME_LIVE_DESK
+chmod 0644 "${AIROOTFS_DIR}/etc/xdg/autostart/sinergia-welcome.desktop"
