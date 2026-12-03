@@ -1,29 +1,46 @@
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
-from sinergia_installer.models.install_config import InstallConfig
+from sinergia_installer.models.install_config import InstallConfig, ManualPartitionAssignment
+
 
 def build_chroot_env(config: InstallConfig) -> dict[str, str]:
     root_pw = config.password if config.same_password_for_root else config.root_password
     return {
-        "LOCALE": config.locale, "KEYMAP": config.keymap, "TIMEZONE": config.timezone,
-        "HOSTNAME": config.hostname, "USERNAME": config.username, "FULL_NAME": config.full_name,
-        "PASSWORD": config.password, "ROOT_PASSWORD": root_pw,
+        "LOCALE": config.locale,
+        "KEYMAP": config.keymap,
+        "TIMEZONE": config.timezone,
+        "HOSTNAME": config.hostname,
+        "USERNAME": config.username,
+        "FULL_NAME": config.full_name,
+        "PASSWORD": config.password,
+        "ROOT_PASSWORD": root_pw,
         "SUDO_NOPASSWD": "1" if config.sudo_nopasswd else "0",
         "IS_UEFI": "1" if config.partitions.is_uefi else "0",
     }
 
-def _format_cmd_for_log(cmd: list[str]) -> str:
-    return " ".join("PASSWORD=***" if p.startswith("PASSWORD=") else "ROOT_PASSWORD=***" if p.startswith("ROOT_PASSWORD=") else p for p in cmd)
 
-def _format_fs_script(dev: str, fstype: str) -> str:
+def _format_cmd_for_log(cmd: list[str]) -> str:
+    return " ".join(
+        "PASSWORD=***"
+        if p.startswith("PASSWORD=")
+        else "ROOT_PASSWORD=***"
+        if p.startswith("ROOT_PASSWORD=")
+        else p
+        for p in cmd
+    )
+
+
+def _format_fs_cmd(dev: str, fstype: str) -> tuple[str, list[str]]:
     fs = (fstype or "ext4").lower()
-    return f"set -e; mkfs.btrfs -f {dev}" if fs == "btrfs" else f"set -e; mkfs.ext4 -F {dev}"
-    def build_plan(self, config: InstallConfig) -> list[tuple[str, list[str]]]:
-        p = config.partitions
-        plan: list[tuple[str, list[str]]] = []
-        is_auto = p.mode == "auto" and bool(p.target_disk)
-        fs = (p.root_fs or "ext4").lower()
-        if is_auto:
-            plan.append((f"Particionar automáticamente {p.target_disk} (GPT)", ["bash", "-c", self._auto_partition_script(config)]))
+    if fs == "btrfs":
+        return f"Formatear {dev} como BTRFS", ["mkfs.btrfs", "-f", dev]
+    if fs == "xfs":
+        return f"Formatear {dev} como XFS", ["mkfs.xfs", "-f", dev]
+    if fs == "vfat":
+        return f"Formatear {dev} como FAT32 (vfat)", ["mkfs.fat", "-F32", dev]
+    if fs == "swap":
+        return f"Formatear {dev} como swap", ["mkswap", "-f", dev]
+    return f"Formatear {dev} como ext4", ["mkfs.ext4", "-F", dev]
+
 
 class InstallerEngine(QObject):
     log_line = pyqtSignal(str)
@@ -67,12 +84,62 @@ class InstallerEngine(QObject):
             "[ -n \"$HOME_N\" ] && pp \"$HOME_N\" > /run/sinergia-auto/home_dev || : > /run/sinergia-auto/home_dev",
         ]
         return chr(10).join(parts) + chr(10)
+
+    def _effective_manual_entries(self, pr) -> list[ManualPartitionAssignment]:
+        if pr.manual_assignments:
+            return [e for e in pr.manual_assignments if (e.mountpoint or "").strip()]
+        fallback: list[ManualPartitionAssignment] = []
+        if pr.root_device:
+            fallback.append(
+                ManualPartitionAssignment(
+                    device=pr.root_device,
+                    mountpoint="/",
+                    fstype=(pr.root_fs or "ext4").lower() if pr.format_root else "keep",
+                    format_part=bool(pr.format_root),
+                )
+            )
+        if pr.is_uefi and pr.efi_device:
+            fallback.append(
+                ManualPartitionAssignment(
+                    device=pr.efi_device,
+                    mountpoint="/boot/efi",
+                    fstype="vfat" if pr.format_efi else "keep",
+                    format_part=bool(pr.format_efi),
+                )
+            )
+        if pr.home_device:
+            h_fs = (pr.home_fs or pr.root_fs or "ext4").lower()
+            fallback.append(
+                ManualPartitionAssignment(
+                    device=pr.home_device,
+                    mountpoint="/home",
+                    fstype=h_fs if pr.format_home else "keep",
+                    format_part=bool(pr.format_home),
+                )
+            )
+        swap_dev = (getattr(pr, "swap_device", "") or "").strip()
+        if swap_dev:
+            fmt_swap = bool(getattr(pr, "format_swap", True))
+            fallback.append(
+                ManualPartitionAssignment(
+                    device=swap_dev,
+                    mountpoint="swap",
+                    fstype="swap" if fmt_swap else "keep",
+                    format_part=fmt_swap,
+                )
+            )
+        return fallback
+
+    def _detect_fs_script(self, dev: str) -> str:
+        return f"blkid -s TYPE -o value '{dev}' 2>/dev/null || true"
+
     def build_plan(self, config: InstallConfig) -> list[tuple[str, list[str]]]:
         pr = config.partitions
         plan: list[tuple[str, list[str]]] = []
         is_auto = pr.mode == "auto" and bool(pr.target_disk)
         fs = (pr.root_fs or "ext4").lower()
         nl = chr(10)
+
         if is_auto:
             plan.append((f"Particionar automáticamente {pr.target_disk} (GPT)", ["bash", "-c", self._auto_partition_script(config)]))
             prep_parts = [
@@ -98,52 +165,80 @@ class InstallerEngine(QObject):
                 '  mount -o subvol=@cache,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/cache',
                 '  mount -o subvol=@snapshots,compress=zstd:1,noatime "$ROOT_DEV" /mnt/.snapshots',
                 'else',
-                '  mkfs.ext4 -F "$ROOT_DEV" && mkdir -p /mnt && mount "$ROOT_DEV" /mnt',
+                f'  {("mkfs.xfs -f" if fs == "xfs" else "mkfs.ext4 -F")} "$ROOT_DEV" && mkdir -p /mnt && mount "$ROOT_DEV" /mnt',
                 'fi',
                 'if [ -n "$EFI_DEV" ]; then mkdir -p /mnt/boot/efi && mkfs.fat -F32 "$EFI_DEV" && udevadm settle && mount -t vfat "$EFI_DEV" /mnt/boot/efi; fi',
-                'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && mount -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && mount "$HOME_DEV" /mnt/home; fi; fi',
+                'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && mount -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; elif [ "$FS" = "xfs" ]; then mkfs.xfs -f "$HOME_DEV" && mount "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && mount "$HOME_DEV" /mnt/home; fi; fi',
                 'if [ -n "$SWAP_DEV" ]; then mkswap -f "$SWAP_DEV" && swapon "$SWAP_DEV"; fi',
             ]
             plan.append((f"Formatear y montar particiones ({fs.upper()}) en /mnt", ["bash", "-c", nl.join(prep_parts) + nl]))
         else:
-            if pr.format_root and pr.root_device:
-                plan.append((f"Formatear raíz ({pr.root_device}) como {fs.upper()}", ["bash", "-c", _format_fs_script(pr.root_device, fs)]))
-            if fs == "btrfs" and pr.format_root and pr.root_device:
-                b_parts = [
-                    "set -euo pipefail",
-                    f'mkdir -p /mnt_btrfs && mount -o subvolid=5 "{pr.root_device}" /mnt_btrfs',
-                    "btrfs subvolume create /mnt_btrfs/@",
-                    *([] if pr.home_device else ["btrfs subvolume create /mnt_btrfs/@home"]),
-                    "btrfs subvolume create /mnt_btrfs/@log",
-                    "btrfs subvolume create /mnt_btrfs/@cache",
-                    "btrfs subvolume create /mnt_btrfs/@snapshots",
-                    f'umount /mnt_btrfs && rmdir /mnt_btrfs && mkdir -p /mnt && mount -o subvol=@,compress=zstd:1,noatime "{pr.root_device}" /mnt',
-                    "mkdir -p /mnt/var/log /mnt/var/cache /mnt/.snapshots",
-                    *([] if pr.home_device else [f'mkdir -p /mnt/home && mount -o subvol=@home,compress=zstd:1,noatime "{pr.root_device}" /mnt/home']),
-                    f'mount -o subvol=@log,compress=zstd:1,noatime "{pr.root_device}" /mnt/var/log',
-                    f'mount -o subvol=@cache,compress=zstd:1,noatime "{pr.root_device}" /mnt/var/cache',
-                    f'mount -o subvol=@snapshots,compress=zstd:1,noatime "{pr.root_device}" /mnt/.snapshots',
-                ]
-                plan.append((f"Crear subvolúmenes BTRFS (@, @home, @log, @cache, @snapshots) en {pr.root_device}", ["bash", "-c", nl.join(b_parts) + nl]))
-            else:
-                m_opts = ["-o", "subvol=@,compress=zstd:1,noatime"] if fs == "btrfs" else []
-                plan.append((f"Montar raíz {pr.root_device} en /mnt", ["mount", *m_opts, pr.root_device, "/mnt"]))
-            if pr.is_uefi and pr.efi_device:
-                plan.append(("Crear /mnt/boot/efi", ["mkdir", "-p", "/mnt/boot/efi"]))
-                if pr.format_efi:
-                    plan.append((f"Formatear EFI ({pr.efi_device}) en FAT32", ["mkfs.fat", "-F32", pr.efi_device]))
-                plan.append((f"Montar EFI {pr.efi_device} en /mnt/boot/efi", ["mount", "-t", "vfat", pr.efi_device, "/mnt/boot/efi"]))
-            if pr.home_device:
-                plan.append(("Crear /mnt/home", ["mkdir", "-p", "/mnt/home"]))
-                if pr.format_home:
-                    plan.append((f"Formatear /home ({pr.home_device}) como {fs.upper()}", ["bash", "-c", _format_fs_script(pr.home_device, fs)]))
-                h_opts = ["-o", "compress=zstd:1,noatime"] if fs == "btrfs" else []
-                plan.append((f"Montar /home {pr.home_device} en /mnt/home", ["bash", "-c", f"set -e; printf %s aW1wb3J0IHN1YnByb2Nlc3MsIHN5cwpkZXYgPSBzeXMuYXJndlsxXQpvcHRzID0gc3lzLmFyZ3ZbMjpdCmZzdCA9IHN1YnByb2Nlc3MucnVuKFsiYmxraWQiLCAiLXMiLCAiVFlQRSIsICItbyIsICJ2YWx1ZSIsIGRldl0sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSkuc3Rkb3V0LnN0cmlwKCkKaWYgZnN0ID09ICJzd2FwIjoKICAgIHByaW50KGYiU2FsdGFuZG8gbW9udGFqZSBlbiAvbW50L2hvbWU6IHtkZXZ9IGVzIHN3YXAiKQogICAgc3lzLmV4aXQoMCkKc3VicHJvY2Vzcy5ydW4oWyJtb3VudCIsICpvcHRzLCBkZXYsICIvbW50L2hvbWUiXSwgY2hlY2s9VHJ1ZSkK | base64 -d | python3 - '{pr.home_device}'" + ("".join(f" '{o}'" for o in h_opts))]))
-            swap_dev = (getattr(pr, "swap_device", "") or "").strip()
-            if swap_dev:
-                if bool(getattr(pr, "format_swap", True)):
-                    plan.append((f"Formatear swap ({swap_dev})", ["mkswap", "-f", swap_dev]))
-                plan.append((f"Activar swap ({swap_dev})", ["swapon", swap_dev]))
+            entries = self._effective_manual_entries(pr)
+            root_entry = next((e for e in entries if e.mountpoint == "/"), None)
+            has_separate_home = any(e.mountpoint == "/home" for e in entries)
+
+            for e in entries:
+                if e.format_part and e.fstype and e.fstype != "keep":
+                    lbl, cmd = _format_fs_cmd(e.device, e.fstype)
+                    plan.append((lbl, cmd))
+
+            if root_entry is not None:
+                r_dev = root_entry.device
+                r_fs = root_entry.fstype if root_entry.format_part and root_entry.fstype != "keep" else ""
+                if r_fs == "btrfs" and root_entry.format_part:
+                    b_parts = [
+                        "set -euo pipefail",
+                        f'mkdir -p /mnt_btrfs && mount -o subvolid=5 "{r_dev}" /mnt_btrfs',
+                        "btrfs subvolume create /mnt_btrfs/@",
+                        *([] if has_separate_home else ["btrfs subvolume create /mnt_btrfs/@home"]),
+                        "btrfs subvolume create /mnt_btrfs/@log",
+                        "btrfs subvolume create /mnt_btrfs/@cache",
+                        "btrfs subvolume create /mnt_btrfs/@snapshots",
+                        f'umount /mnt_btrfs && rmdir /mnt_btrfs && mkdir -p /mnt && mount -o subvol=@,compress=zstd:1,noatime "{r_dev}" /mnt',
+                        "mkdir -p /mnt/var/log /mnt/var/cache /mnt/.snapshots",
+                        *([] if has_separate_home else [f'mkdir -p /mnt/home && mount -o subvol=@home,compress=zstd:1,noatime "{r_dev}" /mnt/home']),
+                        f'mount -o subvol=@log,compress=zstd:1,noatime "{r_dev}" /mnt/var/log',
+                        f'mount -o subvol=@cache,compress=zstd:1,noatime "{r_dev}" /mnt/var/cache',
+                        f'mount -o subvol=@snapshots,compress=zstd:1,noatime "{r_dev}" /mnt/.snapshots',
+                    ]
+                    plan.append((f"Crear subvolúmenes BTRFS y montar raíz {r_dev} en /mnt", ["bash", "-c", nl.join(b_parts) + nl]))
+                else:
+                    mount_root_script = (
+                        "set -euo pipefail\n"
+                        f'DEV="{r_dev}"\n'
+                        f'FST="$(blkid -s TYPE -o value "$DEV" 2>/dev/null || true)"\n'
+                        'mkdir -p /mnt\n'
+                        'if [ "$FST" = "btrfs" ] && btrfs subvolume list "$DEV" 2>/dev/null | grep -qE " path @$" ; then\n'
+                        '  mount -o subvol=@,compress=zstd:1,noatime "$DEV" /mnt\n'
+                        'else\n'
+                        '  mount "$DEV" /mnt\n'
+                        'fi\n'
+                    )
+                    plan.append((f"Montar raíz {r_dev} en /mnt", ["bash", "-c", mount_root_script]))
+
+            for e in entries:
+                if e.mountpoint in ("/", "swap"):
+                    continue
+                target_mp = f"/mnt{e.mountpoint}"
+                eff_fs = e.fstype if e.format_part and e.fstype != "keep" else ""
+                opts = "-o compress=zstd:1,noatime " if eff_fs == "btrfs" else ""
+                fs_flag = "-t vfat " if (eff_fs == "vfat" or e.mountpoint == "/boot/efi") else ""
+                mount_script = (
+                    "set -euo pipefail\n"
+                    f'mkdir -p "{target_mp}"\n'
+                    f'FST="$(blkid -s TYPE -o value "{e.device}" 2>/dev/null || true)"\n'
+                    'if [ "$FST" = "swap" ]; then\n'
+                    f'  echo "Omitiendo montaje en {target_mp}: {e.device} es swap"\n'
+                    '  exit 0\n'
+                    'fi\n'
+                    f'mount {fs_flag}{opts}"{e.device}" "{target_mp}"\n'
+                )
+                plan.append((f"Montar {e.device} en {target_mp}", ["bash", "-c", mount_script]))
+
+            for e in entries:
+                if e.mountpoint == "swap":
+                    plan.append((f"Activar swap ({e.device})", ["swapon", e.device]))
+
         sfs_cmd = "set -e; SFS=/run/archiso/bootmnt/arch/x86_64/airootfs.sfs; [ -f \"$SFS\" ] || SFS=$(find /run/archiso -name airootfs.sfs 2>/dev/null | head -n 1); if [ -n \"$SFS\" ] && [ -f \"$SFS\" ]; then unsquashfs -f -d /mnt \"$SFS\"; else rsync -aAX --exclude=/dev/* --exclude=/proc/* --exclude=/sys/* --exclude=/tmp/* --exclude=/run/* --exclude=/mnt/* --exclude=/media/* --exclude=/var/tmp/* --exclude=/var/cache/pacman/pkg/* --exclude=/lost+found / /mnt/; fi"
         krn_cmd = "set -e; KRN=/run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-linux; [ -f \"$KRN\" ] || KRN=$(find /run/archiso -name 'vmlinuz*' 2>/dev/null | head -n 1); [ -f \"$KRN\" ] || [ ! -f /boot/vmlinuz-linux ] || KRN=/boot/vmlinuz-linux; mkdir -p /mnt/boot && cp \"$KRN\" /mnt/boot/vmlinuz-linux"
         fstab_cmd = 'set -e; printf %s aW1wb3J0IG9zLCBzdWJwcm9jZXNzCgpvcy5tYWtlZGlycygiL21udC9ldGMiLCBleGlzdF9vaz1UcnVlKQpvdXQgPSAiIgp0cnk6CiAgICByID0gc3VicHJvY2Vzcy5ydW4oWyJnZW5mc3RhYiIsICItVSIsICIvbW50Il0sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgY2hlY2s9VHJ1ZSkKICAgIG91dCA9IHIuc3Rkb3V0CmV4Y2VwdCBFeGNlcHRpb246CiAgICByID0gc3VicHJvY2Vzcy5ydW4oWyJmaW5kbW50IiwgIi1ybiIsICItbyIsICJUQVJHRVQsU09VUkNFLEZTVFlQRSxPUFRJT05TIl0sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgY2hlY2s9VHJ1ZSkKICAgIHJvd3MgPSBbXQogICAgZm9yIGxpbmUgaW4gci5zdGRvdXQuc3BsaXRsaW5lcygpOgogICAgICAgIHBhcnRzID0gbGluZS5zcGxpdChOb25lLCAzKQogICAgICAgIGlmIGxlbihwYXJ0cykgPCAzOgogICAgICAgICAgICBjb250aW51ZQogICAgICAgIHRndCwgc3JjLCBmc3QgPSBwYXJ0c1swXSwgcGFydHNbMV0sIHBhcnRzWzJdCiAgICAgICAgb3B0cyA9IHBhcnRzWzNdIGlmIGxlbihwYXJ0cykgPiAzIGVsc2UgImRlZmF1bHRzIgogICAgICAgIGlmIHRndCA9PSAiL21udCIgb3IgdGd0LnN0YXJ0c3dpdGgoIi9tbnQvIik6CiAgICAgICAgICAgIHJlbCA9IHRndFs0Ol0gb3IgIi8iCiAgICAgICAgICAgIG9wdHNfY2xlYW4gPSAiLCIuam9pbih4IGZvciB4IGluIG9wdHMuc3BsaXQoIiwiKSBpZiBub3QgeC5zdGFydHN3aXRoKCJzdWJ2b2w9IikpIG9yICJkZWZhdWx0cyIKICAgICAgICAgICAgcm93cy5hcHBlbmQoZiJ7c3JjfVx0e3JlbH1cdHtmc3R9XHR7b3B0c19jbGVhbn1cdDBcdDAiKQogICAgb3V0ID0gIlxuIi5qb2luKHJvd3MpICsgKCJcbiIgaWYgcm93cyBlbHNlICIiKQoKYXNzZXJ0IG91dC5zdHJpcCgpLCAiZnN0YWIgdmFjaW8iCgpmb3IgZCBpbiBzdWJwcm9jZXNzLnJ1bihbImJsa2lkIiwgIi10IiwgIlRZUEU9c3dhcCIsICItbyIsICJkZXZpY2UiXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlKS5zdGRvdXQuc3BsaXRsaW5lcygpOgogICAgZCA9IGQuc3RyaXAoKQogICAgaWYgbm90IGQ6CiAgICAgICAgY29udGludWUKICAgIHUgPSBzdWJwcm9jZXNzLnJ1bihbImJsa2lkIiwgIi1zIiwgIlVVSUQiLCAiLW8iLCAidmFsdWUiLCBkXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlKS5zdGRvdXQuc3RyaXAoKQogICAgaWYgdSBhbmQgZiJVVUlEPXt1fSIgbm90IGluIG91dDoKICAgICAgICBvdXQgKz0gZiJVVUlEPXt1fVx0bm9uZVx0c3dhcFx0ZGVmYXVsdHNcdDBcdDBcbiIKCndpdGggb3BlbigiL21udC9ldGMvZnN0YWIiLCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGY6CiAgICBmLndyaXRlKG91dCkK | base64 -d | python3 -'
@@ -158,6 +253,7 @@ class InstallerEngine(QObject):
         plan.append(("Sincronizar escrituras en disco", ["sync"]))
         plan.append(("Desmontar /mnt limpiamente", ["umount", "-R", "/mnt"]))
         return plan
+
     def _run_next_real_step(self) -> None:
         if self._cancelled:
             self.finished_install.emit(False, "Instalación cancelada.")
@@ -195,6 +291,7 @@ class InstallerEngine(QObject):
             return
         self._current_index += 1
         self._run_next_real_step()
+
     def start(self, config: InstallConfig) -> None:
         self._cancelled = False
         self._active_config = config

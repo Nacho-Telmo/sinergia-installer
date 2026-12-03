@@ -91,16 +91,19 @@ class MainWindow(QMainWindow):
                 self.page_summary.refresh_summary()
             elif next_widget is self.page_progress:
                 if self.config.partitions.mode == "auto" and not self.config.dry_run:
-                    confirm = QMessageBox.warning(
-                        self,
-                        "Confirmación final de borrado de disco",
+                    box = QMessageBox(self)
+                    box.setIcon(QMessageBox.Icon.Warning)
+                    box.setWindowTitle("Confirmación final de borrado de disco")
+                    box.setText(
                         f"Se borrarán TODAS las particiones y datos de {self.config.partitions.target_disk} "
                         f"para instalar Sinergia Linux ({self.config.partitions.root_fs.upper()}).\n\n"
-                        "Esta acción no se puede deshacer. ¿Deseás continuar?",
-                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                        QMessageBox.StandardButton.No,
+                        "Esta acción no se puede deshacer. ¿Deseás continuar?"
                     )
-                    if confirm != QMessageBox.StandardButton.Yes:
+                    btn_yes = box.addButton("Sí", QMessageBox.ButtonRole.AcceptRole)
+                    btn_no = box.addButton("No", QMessageBox.ButtonRole.RejectRole)
+                    box.setDefaultButton(btn_no)
+                    box.exec()
+                    if box.clickedButton() != btn_yes:
                         self.stack.setCurrentIndex(idx)
                         self._sync_buttons()
                         return

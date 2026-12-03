@@ -58,34 +58,13 @@ class SummaryPage(QWidget):
                 f"<b>Swap:</b> {swap_line}<br>"
             )
         else:
-            efi_line = (
-                f"{p.efi_device} (formatear: {'Sí' if p.format_efi else 'No'})"
-                if p.is_uefi and p.efi_device
-                else "No aplica (BIOS / sin EFI)"
-            )
-            home_line = (
-                f"{p.home_device} ({fs_label}, formatear: {'Sí' if p.format_home else 'No'})"
-                if p.home_device
-                else (
-                    "Subvolumen @home (BTRFS)"
-                    if p.root_fs == "btrfs"
-                    else "Dentro de la partición raíz (/)"
-                )
-            )
-            swap_dev = (getattr(p, "swap_device", "") or "").strip()
-            format_swap = bool(getattr(p, "format_swap", True))
-            swap_line = (
-                f"{swap_dev} (formatear: {'Sí' if format_swap else 'No'})"
-                if swap_dev
-                else "Ninguna"
-            )
-            disk_lines = (
-                f"<b>Esquema:</b> Manual<br>"
-                f"<b>Raíz (/):</b> {p.root_device} ({fs_label}, formatear: {'Sí' if p.format_root else 'No'})<br>"
-                f"<b>EFI (/boot/efi):</b> {efi_line}<br>"
-                f"<b>/home:</b> {home_line}<br>"
-                f"<b>Swap:</b> {swap_line}<br>"
-            )
+            entries = self.engine._effective_manual_entries(p)
+            parts_html: list[str] = []
+            for e in entries:
+                action_txt = f"formatear {e.fstype}" if e.format_part and e.fstype != "keep" else "mantener"
+                parts_html.append(f"<li><code>{e.device}</code> → <b>{e.mountpoint}</b> ({action_txt})</li>")
+            list_html = "<ul>" + "".join(parts_html) + "</ul>" if parts_html else "Sin asignaciones<br>"
+            disk_lines = f"<b>Esquema:</b> Manual{list_html}"
 
         self.lbl_summary.setText(
             f"<b>Modo arranque:</b> {'UEFI' if p.is_uefi else 'BIOS / Legacy'}<br>"

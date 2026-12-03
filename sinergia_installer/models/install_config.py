@@ -2,6 +2,14 @@ from dataclasses import dataclass, field
 
 
 @dataclass
+class ManualPartitionAssignment:
+    device: str
+    mountpoint: str = ""   # "" | "/" | "/boot/efi" | "/boot" | "/home" | "swap"
+    fstype: str = "keep"     # "keep" | "ext4" | "btrfs" | "xfs" | "vfat" | "swap"
+    format_part: bool = False
+
+
+@dataclass
 class PartitionAssignment:
     mode: str = "manual"  # "manual" | "auto"
     target_disk: str = ""
@@ -9,13 +17,16 @@ class PartitionAssignment:
     auto_swap_gib: int = 4
     auto_separate_home: bool = False
 
+    manual_assignments: list[ManualPartitionAssignment] = field(default_factory=list)
+
     root_device: str = ""
     format_root: bool = True
-    root_fs: str = "ext4"  # "ext4" | "btrfs"
+    root_fs: str = "ext4"  # "ext4" | "btrfs" | "xfs"
     efi_device: str = ""
     format_efi: bool = False
     home_device: str = ""
     format_home: bool = False
+    home_fs: str = "ext4"
     swap_device: str = ""
     format_swap: bool = True
     is_uefi: bool = True

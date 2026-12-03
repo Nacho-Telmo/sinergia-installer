@@ -816,7 +816,7 @@ cat >| "${AIROOTFS_DIR}/etc/xdg/autostart/sinergia-welcome.desktop" <<'EOF_WELCO
 Type=Application
 Name=Sinergia Welcome
 Comment=Pantalla de bienvenida de Sinergia Linux
-Exec=/bin/sh -c '[ -d /run/archiso/bootmnt ] && [ "${SINERGIA_FORCE_WELCOME:-0}" != "1" ] && exit 0; exec /usr/bin/sinergia-welcome'
+Exec=/bin/sh -c '[ "${SINERGIA_FORCE_WELCOME:-0}" = "1" ] && exec /usr/bin/sinergia-welcome; root_fstype=$(findmnt -n -o FSTYPE / 2>/dev/null || true); if [ -d /run/archiso/bootmnt ] || [ -d /run/archiso/airootfs ] || [ -d /run/ventoy ] || [ -d /run/initramfs ] || [ "$(id -un 2>/dev/null)" = "live" ] || { [ -n "$root_fstype" ] && echo "$root_fstype" | grep -qE "^(overlay|airootfs|squashfs|erofs)$"; }; then exit 0; fi; exec /usr/bin/sinergia-welcome'
 Terminal=false
 OnlyShowIn=KDE;
 X-KDE-autostart-phase=2
