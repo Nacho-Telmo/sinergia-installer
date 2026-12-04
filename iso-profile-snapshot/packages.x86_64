@@ -2,10 +2,8 @@ alsa-utils
 amd-ucode
 arch-install-scripts
 archinstall
-b43-fwcutter
 base
 bcachefs-tools
-bind
 bolt
 btrfs-progs
 cryptsetup
@@ -14,7 +12,6 @@ dhcpcd
 diffutils
 dmidecode
 dmraid
-dnsmasq
 dosfstools
 e2fsprogs
 edk2-shell
@@ -56,14 +53,10 @@ mmc-utils
 modemmanager
 mtools
 nano
-nbd
-ndisc6
 nfs-utils
-nilfs-utils
 nmap
 ntfsprogs
 nvme-cli
-open-iscsi
 open-vm-tools
 openconnect
 openpgp-card-tools
@@ -96,7 +89,6 @@ usbmuxd
 usbutils
 virtualbox-guest-utils-nox
 wireless-regdb
-wireless_tools
 wpa_supplicant
 xdg-utils
 xfsprogs
