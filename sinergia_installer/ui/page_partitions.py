@@ -11,6 +11,7 @@ from sinergia_installer.core.disks import (
     list_partitions, list_physical_disks, validate_auto_assignment, validate_manual_entries,
 )
 from sinergia_installer.models.install_config import InstallConfig, ManualPartitionAssignment
+import re
 
 MOUNT_OPTIONS = [
     ("No usar", ""), ("Raiz (/)", "/"), ("EFI (/boot/efi)", "/boot/efi"),

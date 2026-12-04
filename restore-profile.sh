@@ -486,7 +486,7 @@ RC="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
 id "live" &>/dev/null || exit 0
 MARKER="${HOME}/.config/.sinergia-panel-initialized"
 ICON_PATH="/usr/share/pixmaps/sinergia-linux.png"
-LAUNCHERS="applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop"
+LAUNCHERS="applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.mozilla.firefox.desktop"
 
 [ -f "${MARKER}" ] && exit 0
 
@@ -589,7 +589,8 @@ icontasks_rep = (
     'sinergiaTasks.writeConfig("launchers", ['
     '"applications:systemsettings.desktop", '
     '"applications:org.kde.dolphin.desktop", '
-    '"applications:org.kde.konsole.desktop"]);'
+    '"applications:org.kde.konsole.desktop",
+    "applications:org.mozilla.firefox.desktop"]);'
 )
 
 if "sinergiaKickoff" not in txt:
