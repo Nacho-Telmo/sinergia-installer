@@ -74,12 +74,23 @@ install -d -m 0700 -o 1000 -g 1000 "${AIROOTFS_DIR}/home/live"
 
 [[ -f "${SNAPSHOT_DIR}/locale.conf" ]] && install -m 0644 "${SNAPSHOT_DIR}/locale.conf" "${AIROOTFS_DIR}/etc/locale.conf"
 
-if [[ -f "${SNAPSHOT_DIR}/airootfs/usr/lib/os-release" ]]; then
-    install -d -m 0755 "${AIROOTFS_DIR}/usr/lib"
-    install -m 0644 "${SNAPSHOT_DIR}/airootfs/usr/lib/os-release" "${AIROOTFS_DIR}/usr/lib/os-release"
-    ln -sf ../usr/lib/os-release "${AIROOTFS_DIR}/etc/os-release"
-elif [[ -f "${SNAPSHOT_DIR}/airootfs/etc/os-release" ]]; then
-    install -m 0644 "${SNAPSHOT_DIR}/airootfs/etc/os-release" "${AIROOTFS_DIR}/etc/os-release"
+if [[ -f "${SNAPSHOT_DIR}/airootfs/usr/lib/os-release" ]] || [[ -f "${SNAPSHOT_DIR}/airootfs/etc/os-release" ]]; then
+    SRC_OSREL="${SNAPSHOT_DIR}/airootfs/usr/lib/os-release"
+    [[ -f "${SRC_OSREL}" ]] || SRC_OSREL="${SNAPSHOT_DIR}/airootfs/etc/os-release"
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/local/share/sinergia" "${AIROOTFS_DIR}/etc/pacman.d/hooks"
+    install -m 0644 "${SRC_OSREL}" "${AIROOTFS_DIR}/usr/local/share/sinergia/os-release"
+    cat >| "${AIROOTFS_DIR}/etc/pacman.d/hooks/99-sinergia-os-release.hook" <<'EOF_OSREL_HOOK'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Aplicando identidad SinergiaLinux en os-release...
+When = PostTransaction
+Exec = /bin/sh -c 'install -m 0644 /usr/local/share/sinergia/os-release /usr/lib/os-release && ln -sf ../usr/lib/os-release /etc/os-release'
+EOF_OSREL_HOOK
 fi
 
 if [[ -f "${SNAPSHOT_DIR}/autologin.conf" ]]; then
