@@ -257,7 +257,47 @@ class PartitionsPage(QWidget):
             self.lbl_error.setText(f"KDE Partition Manager cerro con codigo {exit_code}{det}")
         self.refresh_partitions()
 
+    def _detect_mountpoint(self, part, used_mps: set[str], uefi: bool) -> str:
+        cf = (part.fstype or "").lower()
+        lbl = f"{getattr(part, 'label', '')} {getattr(part, 'partlabel', '')}".lower()
+        tokens = {t for t in re.split(r"[^a-z0-9_]+", lbl) if t}
+
+        if cf in ("swap", "linux-swap") or "swap" in tokens:
+            cand = "swap"
+        elif ("efi" in tokens or "esp" in tokens) and uefi:
+            cand = "/boot/efi"
+        elif cf in ("vfat", "fat32", "fat16") and not part.mountpoint:
+            cand = "/boot/efi" if (uefi and "/boot/efi" not in used_mps) else "/boot"
+        elif "boot" in tokens:
+            cand = "/boot"
+        elif any(t in tokens for t in ("root", "sinergia", "sinergialinux", "raiz")):
+            cand = "/"
+        elif "home" in tokens:
+            cand = "/home"
+        else:
+            cand = ""
+
+        if cand and cand not in used_mps:
+            used_mps.add(cand)
+            return cand
+        return ""
+
     def refresh_partitions(self) -> None:
+        if shutil.which("udevadm"):
+            for cmd in (
+                ["udevadm", "trigger", "--subsystem-match=block"],
+                ["udevadm", "settle", "--timeout=5"],
+            ):
+                try:
+                    subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=6)
+                except Exception:
+                    pass
+
+        prev_mp = {
+            dev_path: str(c_mp.currentData() or "")
+            for dev_path, c_mp, _ in self._row_widgets
+        }
+
         try:
             self._disks = list_physical_disks()
         except Exception:
@@ -275,13 +315,37 @@ class PartitionsPage(QWidget):
         self._row_widgets.clear()
         self.table.setRowCount(len(self._partitions))
 
+        uefi = is_uefi_boot()
+        used_mps: set[str] = set()
+        detected_mps: dict[str, str] = {}
+        for part in self._partitions:
+            mp_guess = self._detect_mountpoint(part, used_mps, uefi)
+            if not mp_guess and part.path in prev_mp and prev_mp[part.path] and prev_mp[part.path] not in used_mps:
+                mp_guess = prev_mp[part.path]
+                used_mps.add(mp_guess)
+            detected_mps[part.path] = mp_guess
+
+        if "/" not in used_mps:
+            for part in self._partitions:
+                cf = (part.fstype or "").lower()
+                lbl = f"{getattr(part, 'label', '')} {getattr(part, 'partlabel', '')}".lower()
+                if cf in ("ext4", "btrfs", "xfs", "f2fs") and not part.mountpoint and part.path not in detected_mps.values():
+                    if not any(k in lbl for k in ("efi", "boot", "home", "swap")):
+                        detected_mps[part.path] = "/"
+                        used_mps.add("/")
+                        break
+
         m_bg = QColor("#3b2f12")
         m_fg = QColor("#ffd54f")
         for r, part in enumerate(self._partitions):
             dev_it = QTableWidgetItem(part.path)
             meta = [part.size, part.fstype]
-            if part.partlabel:
-                meta.append(part.partlabel)
+            plbl = getattr(part, "partlabel", "")
+            flbl = getattr(part, "label", "")
+            if flbl and flbl != plbl:
+                meta.append(f"etiqueta:{flbl}")
+            if plbl:
+                meta.append(f"part:{plbl}")
             if part.mountpoint:
                 meta.append(f"EN USO en {part.mountpoint}")
             meta_it = QTableWidgetItem(" · ".join(meta))
@@ -299,11 +363,9 @@ class PartitionsPage(QWidget):
             for lbl, v in FS_OPTIONS:
                 c_fs.addItem(lbl, v)
 
-            cf = (part.fstype or "").lower()
-            if cf in ("swap", "linux-swap"):
-                c_mp.setCurrentIndex(next((i for i, (_, v) in enumerate(MOUNT_OPTIONS) if v == "swap"), 0))
-            elif cf in ("vfat", "fat32") and not part.mountpoint:
-                c_mp.setCurrentIndex(next((i for i, (_, v) in enumerate(MOUNT_OPTIONS) if v == "/boot/efi"), 0))
+            chosen_mp = detected_mps.get(part.path, "")
+            if chosen_mp:
+                c_mp.setCurrentIndex(next((i for i, (_, v) in enumerate(MOUNT_OPTIONS) if v == chosen_mp), 0))
 
             self.table.setItem(r, 0, dev_it)
             self.table.setItem(r, 1, meta_it)

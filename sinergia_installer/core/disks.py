@@ -21,6 +21,7 @@ class PartitionInfo:
     fstype: str
     mountpoint: str | None
     partlabel: str = ""
+    label: str = ""
 
 
 @dataclass
@@ -176,6 +177,7 @@ def list_partitions() -> list[PartitionInfo]:
                         fstype=dev.get("fstype") or "sin formato",
                         mountpoint=mp,
                         partlabel=(dev.get("partlabel") or "").strip(),
+                        label=(dev.get("label") or "").strip(),
                     )
                 )
             if "children" in dev:
