@@ -533,3 +533,155 @@ Theme=org.sinergia.desktop
 Engine=KSplashQML
 EOF_POST_XDG_KSPLASH
 chmod 0644 /etc/xdg/ksplashrc
+
+
+echo "==> Configurando tema GRUB Sinergia (placa industrial de acero)..."
+configure_sinergia_grub_theme() {
+    local asset_src="/usr/share/sinergia/grub-steel-bg.png"
+    if [[ ! -f "$asset_src" ]]; then
+        for fallback in \
+            "/home/nacho/sinergia-installer/iso-profile-snapshot/airootfs-assets/grub-steel-bg.png" \
+            "/usr/share/backgrounds/sinergia/Placa industrial de acero con árbol Sinergia.png"
+        do
+            if [[ -f "$fallback" ]]; then
+                mkdir -p /usr/share/sinergia
+                cp -f "$fallback" "$asset_src"
+                break
+            fi
+        done
+    fi
+
+    local theme_dir="/boot/grub/themes/sinergia"
+    local steel_bg=""
+    local candidate
+
+    for candidate in \
+        "/usr/share/sinergia/grub-steel-bg.png" \
+        "/usr/share/backgrounds/sinergia/Placa industrial de acero con árbol Sinergia.png" \
+        "/home/nacho/Descargas/Telegram Desktop/Placa industrial de acero con árbol Sinergia.png"
+    do
+        if [[ -f "$candidate" ]]; then
+            steel_bg="$candidate"
+            break
+        fi
+    done
+
+    if [[ ! -d /boot/grub ]] || ! command -v grub-mkconfig >/dev/null 2>&1; then
+        echo "[sinergia-post-install] GRUB no presente o grub-mkconfig no disponible; se omite el tema GRUB."
+        return 0
+    fi
+
+    mkdir -p "$theme_dir"
+
+    if [[ -n "$steel_bg" ]] && command -v magick >/dev/null 2>&1; then
+        magick "$steel_bg" -resize 1920x1080^ -gravity center -extent 1920x1080 -brightness-contrast -18x-5 "$theme_dir/background.png"
+    elif [[ -n "$steel_bg" ]]; then
+        cp -f "$steel_bg" "$theme_dir/background.png"
+    fi
+
+    if command -v grub-mkfont >/dev/null 2>&1; then
+        local font_reg font_bold
+        font_reg="$(find /usr/share/fonts -name "DejaVuSans.ttf" 2>/dev/null | head -n 1)"
+        font_bold="$(find /usr/share/fonts -name "DejaVuSans-Bold.ttf" 2>/dev/null | head -n 1)"
+        [[ -n "$font_reg" ]] && grub-mkfont -s 14 -o "$theme_dir/dejavu-14.pf2" "$font_reg"
+        [[ -n "$font_reg" ]] && grub-mkfont -s 18 -o "$theme_dir/dejavu-18.pf2" "$font_reg"
+        [[ -n "$font_bold" ]] && grub-mkfont -s 24 -o "$theme_dir/dejavu-bold-24.pf2" "$font_bold"
+    fi
+
+    if command -v magick >/dev/null 2>&1; then
+        magick -size 760x42 xc:none -fill "rgba(18,24,33,0.78)" -stroke "rgba(56,189,248,0.28)" -strokewidth 1 -draw "roundrectangle 0,0 759,41 8,8" "$theme_dir/item_n.png"
+        magick -size 760x42 xc:none -fill "rgba(14,116,184,0.85)" -stroke "#38bdf8" -strokewidth 1 -draw "roundrectangle 0,0 759,41 8,8" "$theme_dir/item_c.png"
+    fi
+
+    cat <<'EOF_THEME_TXT' > "$theme_dir/theme.txt"
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#11151c"
+terminal-font: "DejaVu Sans Regular 14"
+terminal-left: "10%"
+terminal-top: "10%"
+terminal-width: "80%"
+terminal-height: "80%"
+
++ boot_menu {
+    left = 50%-380
+    top = 56%
+    width = 760
+    height = 29%
+    item_font = "DejaVu Sans Regular 18"
+    item_color = "#e2e8f0"
+    selected_item_font = "DejaVu Sans Bold 18"
+    selected_item_color = "#ffffff"
+    item_height = 44
+    item_padding = 14
+    item_spacing = 8
+    icon_width = 0
+    icon_height = 0
+    item_pixmap_style = "item_*.png"
+    selected_item_pixmap_style = "item_*.png"
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 50%-260
+    top = 86%
+    width = 520
+    height = 10
+    fg_color = "#38bdf8"
+    bg_color = "#1e293b"
+    border_color = "#334155"
+}
+
++ label {
+    id = "__timeout__"
+    left = 20%
+    top = 88.5%
+    width = 60%
+    align = "center"
+    text = "Iniciando automáticamente en %d s..."
+    color = "#cbd5e1"
+    font = "DejaVu Sans Regular 14"
+}
+
++ label {
+    left = 15%
+    top = 93.5%
+    width = 70%
+    align = "center"
+    text = "Enter: Iniciar   |   e: Editar parámetros   |   c: Consola GRUB"
+    color = "#94a3b8"
+    font = "DejaVu Sans Regular 14"
+}
+EOF_THEME_TXT
+
+    if [[ -f /etc/default/grub ]]; then
+        python3 - <<'EOF_PY'
+from pathlib import Path
+p = Path("/etc/default/grub")
+lines = p.read_text(encoding="utf-8").splitlines()
+seen_theme = False
+seen_gfx = False
+out = []
+for line in lines:
+    if line.startswith("#GRUB_THEME=") or line.startswith("GRUB_THEME="):
+        if not seen_theme:
+            out.append('GRUB_THEME="/boot/grub/themes/sinergia/theme.txt"')
+            seen_theme = True
+    elif line.startswith("#GRUB_GFXMODE=") or line.startswith("GRUB_GFXMODE="):
+        if not seen_gfx:
+            out.append("GRUB_GFXMODE=1920x1080,auto")
+            seen_gfx = True
+    else:
+        out.append(line)
+if not seen_theme:
+    out.append('GRUB_THEME="/boot/grub/themes/sinergia/theme.txt"')
+if not seen_gfx:
+    out.append("GRUB_GFXMODE=1920x1080,auto")
+p.write_text("\n".join(out) + "\n", encoding="utf-8")
+EOF_PY
+    fi
+
+    grub-mkconfig -o /boot/grub/grub.cfg || true
+}
+
+configure_sinergia_grub_theme

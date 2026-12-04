@@ -154,3 +154,5 @@ base-devel
 qt5-base
 os-prober
 ntfs-3g
+imagemagick
+ttf-dejavu

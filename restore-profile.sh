@@ -148,6 +148,11 @@ if [[ -f "${SNAPSHOT_DIR}/airootfs-assets/sinergia-linux.png" ]]; then
     install -d -m 0755 "${AIROOTFS_DIR}/usr/share/icons/hicolor/256x256/apps"
     install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-linux.png" "${AIROOTFS_DIR}/usr/share/icons/hicolor/256x256/apps/sinergia-linux.png"
 fi
+if [[ -f "${SNAPSHOT_DIR}/airootfs-assets/grub-steel-bg.png" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/share/sinergia"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/grub-steel-bg.png" "${AIROOTFS_DIR}/usr/share/sinergia/grub-steel-bg.png"
+fi
+
 if compgen -G "${SNAPSHOT_DIR}/airootfs-assets/sinergia*_fhd.jpg" >/dev/null; then
     install -d -m 0755 "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia"
     install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/"sinergia*_fhd.jpg "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/"
