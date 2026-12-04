@@ -453,7 +453,7 @@ if command -v kwriteconfig6 >/dev/null 2>&1; then
       if [ "${plugin}" = "org.kde.plasma.kickoff" ]; then
         kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key icon "/usr/share/pixmaps/sinergia-linux.png"
       elif [ "${plugin}" = "org.kde.plasma.icontasks" ]; then
-        kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.mozilla.firefox.desktop"
+        kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop"
       fi
     done < <(python3 - "${rc_file}" <<'PY_POST_PARSE'
 import pathlib, re, sys
@@ -495,7 +495,7 @@ icontasks_rep = (
     '"applications:systemsettings.desktop", '
     '"applications:org.kde.dolphin.desktop", '
     '"applications:org.kde.konsole.desktop", '
-    '"applications:org.mozilla.firefox.desktop"]);\n'
+    '"applications:firefox.desktop"]);\n'
 )
 
 if "sinergiaKickoff" not in txt:

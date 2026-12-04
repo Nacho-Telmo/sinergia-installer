@@ -257,7 +257,7 @@ LAUNCHERS_VALUE = (
     "applications:systemsettings.desktop,"
     "applications:org.kde.dolphin.desktop,"
     "applications:org.kde.konsole.desktop,"
-    "applications:org.mozilla.firefox.desktop"
+    "applications:firefox.desktop"
 )
 
 
@@ -391,7 +391,7 @@ chmod 0755 "${AIROOTFS_DIR}/usr/local/bin/sinergia-patch-panel"
 
 cat >| "${AIROOTFS_DIR}/etc/xdg/plasma-org.kde.plasma.desktop-appletsrc" <<'EOF_XDG_APPLETSRC'
 [General]
-launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.mozilla.firefox.desktop
+launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop
 EOF_XDG_APPLETSRC
 
 cat >| "${AIROOTFS_DIR}/etc/pacman.d/hooks/98-sinergia-panel-launchers.hook" <<'EOF_PANEL_HOOK'
@@ -486,7 +486,7 @@ RC="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
 id "live" &>/dev/null || exit 0
 MARKER="${HOME}/.config/.sinergia-panel-initialized"
 ICON_PATH="/usr/share/pixmaps/sinergia-linux.png"
-LAUNCHERS="applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.mozilla.firefox.desktop"
+LAUNCHERS="applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop"
 
 [ -f "${MARKER}" ] && exit 0
 
@@ -590,7 +590,7 @@ icontasks_rep = (
     '"applications:systemsettings.desktop", '
     '"applications:org.kde.dolphin.desktop", '
     '"applications:org.kde.konsole.desktop",
-    "applications:org.mozilla.firefox.desktop"]);'
+    "applications:firefox.desktop"]);'
 )
 
 if "sinergiaKickoff" not in txt:
