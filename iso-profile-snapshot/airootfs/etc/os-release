@@ -1,0 +1,7 @@
+NAME="SinergiaLinux"
+PRETTY_NAME="SinergiaLinux"
+ID=sinergialinux
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;23;147;209"
+HOME_URL="https://nacho-telmo.github.io/sinergia-repo/"

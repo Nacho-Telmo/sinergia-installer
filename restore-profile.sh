@@ -74,6 +74,14 @@ install -d -m 0700 -o 1000 -g 1000 "${AIROOTFS_DIR}/home/live"
 
 [[ -f "${SNAPSHOT_DIR}/locale.conf" ]] && install -m 0644 "${SNAPSHOT_DIR}/locale.conf" "${AIROOTFS_DIR}/etc/locale.conf"
 
+if [[ -f "${SNAPSHOT_DIR}/airootfs/usr/lib/os-release" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/lib"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs/usr/lib/os-release" "${AIROOTFS_DIR}/usr/lib/os-release"
+    ln -sf ../usr/lib/os-release "${AIROOTFS_DIR}/etc/os-release"
+elif [[ -f "${SNAPSHOT_DIR}/airootfs/etc/os-release" ]]; then
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs/etc/os-release" "${AIROOTFS_DIR}/etc/os-release"
+fi
+
 if [[ -f "${SNAPSHOT_DIR}/autologin.conf" ]]; then
     install -d -m 0755 "${AIROOTFS_DIR}/etc/sddm.conf.d"
     install -m 0644 "${SNAPSHOT_DIR}/autologin.conf" "${AIROOTFS_DIR}/etc/sddm.conf.d/autologin.conf"
