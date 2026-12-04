@@ -245,7 +245,8 @@ import re
 LAUNCHERS_VALUE = (
     "applications:systemsettings.desktop,"
     "applications:org.kde.dolphin.desktop,"
-    "applications:org.kde.konsole.desktop"
+    "applications:org.kde.konsole.desktop,"
+    "applications:org.mozilla.firefox.desktop"
 )
 
 
@@ -379,7 +380,7 @@ chmod 0755 "${AIROOTFS_DIR}/usr/local/bin/sinergia-patch-panel"
 
 cat >| "${AIROOTFS_DIR}/etc/xdg/plasma-org.kde.plasma.desktop-appletsrc" <<'EOF_XDG_APPLETSRC'
 [General]
-launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop
+launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.mozilla.firefox.desktop
 EOF_XDG_APPLETSRC
 
 cat >| "${AIROOTFS_DIR}/etc/pacman.d/hooks/98-sinergia-panel-launchers.hook" <<'EOF_PANEL_HOOK'
