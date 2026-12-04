@@ -494,8 +494,8 @@ icontasks_rep = (
     'sinergiaTasks.writeConfig("launchers", ['
     '"applications:systemsettings.desktop", '
     '"applications:org.kde.dolphin.desktop", '
-    '"applications:org.kde.konsole.desktop",
-    "applications:org.mozilla.firefox.desktop"]);'
+    '"applications:org.kde.konsole.desktop", '
+    '"applications:org.mozilla.firefox.desktop"]);\n'
 )
 
 if "sinergiaKickoff" not in txt:
