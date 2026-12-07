@@ -13,6 +13,7 @@ from sinergia_installer.ui.page_partitions import PartitionsPage
 from sinergia_installer.ui.page_progress import ProgressPage
 from sinergia_installer.ui.page_summary import SummaryPage
 from sinergia_installer.ui.page_user import UserPage
+from sinergia_installer.ui.page_welcome import WelcomePage
 
 
 class MainWindow(QMainWindow):
@@ -46,6 +47,7 @@ class MainWindow(QMainWindow):
         root_layout.addLayout(header_bar)
 
         self.stack = QStackedWidget()
+        self.page_welcome = WelcomePage(self.config)
         self.page_partitions = PartitionsPage(self.config)
         self.page_locale = LocalePage(self.config)
         self.page_user = UserPage(self.config)
@@ -54,7 +56,7 @@ class MainWindow(QMainWindow):
         self.page_progress.install_finished.connect(self._on_install_finished)
 
         for page in (
-            self.page_partitions, self.page_locale, self.page_user,
+            self.page_welcome, self.page_partitions, self.page_locale, self.page_user,
             self.page_summary, self.page_progress,
         ):
             self.stack.addWidget(page)
@@ -80,7 +82,7 @@ class MainWindow(QMainWindow):
         if self._in_progress:
             return
         current = self.stack.currentWidget()
-        if isinstance(current, (PartitionsPage, LocalePage, UserPage)) and not current.save_and_validate():
+        if isinstance(current, (WelcomePage, PartitionsPage, LocalePage, UserPage)) and not current.save_and_validate():
             return
         idx = self.stack.currentIndex()
         if idx + 1 < self.stack.count():

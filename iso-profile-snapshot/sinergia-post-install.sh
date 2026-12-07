@@ -222,25 +222,27 @@ if [[ -n "${XKB_VARIANT}" ]]; then
 fi
 printf 'EndSection\n' >> /etc/X11/xorg.conf.d/00-keyboard.conf
 
-mkdir -p /etc/skel/.config
-cat >| /etc/skel/.config/kxkbrc <<EOF_KXKB
-[Layout]
-DisplayNames=
-LayoutList=${XKB_LAYOUT}
-ResetOldOptions=true
-Use=true
+if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
+    mkdir -p /etc/skel/.config
+    cat >| /etc/skel/.config/kxkbrc <<EOF_KXKB
+    [Layout]
+    DisplayNames=
+    LayoutList=${XKB_LAYOUT}
+    ResetOldOptions=true
+    Use=true
 EOF_KXKB
-if [[ -n "${XKB_VARIANT}" ]]; then
-    printf 'VariantList=%s\n' "${XKB_VARIANT}" >> /etc/skel/.config/kxkbrc
-fi
+    if [[ -n "${XKB_VARIANT}" ]]; then
+        printf 'VariantList=%s\n' "${XKB_VARIANT}" >> /etc/skel/.config/kxkbrc
+    fi
 
-for user_home in /home/*; do
-    [[ -d "${user_home}" ]] || continue
-    owner="$(stat -c '%u:%g' "${user_home}" 2>/dev/null || true)"
-    mkdir -p "${user_home}/.config"
-    cp -f /etc/skel/.config/kxkbrc "${user_home}/.config/kxkbrc"
-    [[ -n "${owner}" ]] && chown -R "${owner}" "${user_home}/.config"
-done
+    for user_home in /home/*; do
+        [[ -d "${user_home}" ]] || continue
+        owner="$(stat -c '%u:%g' "${user_home}" 2>/dev/null || true)"
+        mkdir -p "${user_home}/.config"
+        cp -f /etc/skel/.config/kxkbrc "${user_home}/.config/kxkbrc"
+        [[ -n "${owner}" ]] && chown -R "${owner}" "${user_home}/.config"
+    done
+fi
 
 rm -f /etc/mkinitcpio.conf.d/archiso.conf
 if pacman -Qi mkinitcpio-archiso >/dev/null 2>&1; then
@@ -487,65 +489,73 @@ if [ -f /usr/share/plasma/wallpapers/org.kde.image/contents/config/main.xml ] &&
   sed -i 's|<default></default>|<default>file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg</default>|' /usr/share/plasma/wallpapers/org.kde.image/contents/config/main.xml
 fi
 
-echo "==> Quitando Discover y fijando Preferencias, Dolphin y Konsole en la barra de tareas..."
-if [ -x /usr/local/bin/sinergia-patch-panel ]; then
-  /usr/local/bin/sinergia-patch-panel
+if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
+    echo "==> Quitando Discover y fijando Preferencias, Dolphin y Konsole en la barra de tareas..."
+    if [ -x /usr/local/bin/sinergia-patch-panel ]; then
+      /usr/local/bin/sinergia-patch-panel
+    fi
 fi
 
 
-echo "==> Configurando autostart de sinergia-welcome..."
-mkdir -p /etc/xdg/autostart
-cat >| /etc/xdg/autostart/sinergia-welcome.desktop <<'EOF_WELCOME_POST'
-[Desktop Entry]
-Type=Application
-Name=Sinergia Welcome
-Comment=Pantalla de bienvenida de Sinergia Linux
-Exec=/usr/bin/sinergia-welcome
-Terminal=false
-OnlyShowIn=KDE;
-X-KDE-autostart-phase=2
+if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
+    echo "==> Configurando autostart de sinergia-welcome..."
+    mkdir -p /etc/xdg/autostart
+    cat >| /etc/xdg/autostart/sinergia-welcome.desktop <<'EOF_WELCOME_POST'
+    [Desktop Entry]
+    Type=Application
+    Name=Sinergia Welcome
+    Comment=Pantalla de bienvenida de Sinergia Linux
+    Exec=/usr/bin/sinergia-welcome
+    Terminal=false
+    OnlyShowIn=KDE;
+    X-KDE-autostart-phase=2
 EOF_WELCOME_POST
-chmod 0644 /etc/xdg/autostart/sinergia-welcome.desktop
+    chmod 0644 /etc/xdg/autostart/sinergia-welcome.desktop
+fi
 
-echo "==> Aplicando icono de Kickoff y lanzadores de barra con kwriteconfig6 en usuarios..."
-if command -v kwriteconfig6 >/dev/null 2>&1; then
-  for u_home in /root /home/*; do
-    [ -d "${u_home}" ] || continue
-    rc_file="${u_home}/.config/plasma-org.kde.plasma.desktop-appletsrc"
-    [ -f "${rc_file}" ] || continue
-    u_owner="$(stat -c '%U:%G' "${u_home}")"
-    while IFS=: read -r c_id a_id plugin; do
-      [ -n "${c_id}" ] && [ -n "${a_id}" ] || continue
-      if [ "${plugin}" = "org.kde.plasma.kickoff" ]; then
-        kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key icon "/usr/share/pixmaps/sinergia-linux.png"
-      elif [ "${plugin}" = "org.kde.plasma.icontasks" ]; then
-        kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop"
-      fi
-    done < <(python3 - "${rc_file}" <<'PY_POST_PARSE'
-import pathlib, re, sys
+if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
+    echo "==> Aplicando icono de Kickoff y lanzadores de barra con kwriteconfig6 en usuarios..."
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+      for u_home in /root /home/*; do
+        [ -d "${u_home}" ] || continue
+        rc_file="${u_home}/.config/plasma-org.kde.plasma.desktop-appletsrc"
+        [ -f "${rc_file}" ] || continue
+        u_owner="$(stat -c '%U:%G' "${u_home}")"
+        while IFS=: read -r c_id a_id plugin; do
+          [ -n "${c_id}" ] && [ -n "${a_id}" ] || continue
+          if [ "${plugin}" = "org.kde.plasma.kickoff" ]; then
+            kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key icon "/usr/share/pixmaps/sinergia-linux.png"
+          elif [ "${plugin}" = "org.kde.plasma.icontasks" ]; then
+            kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop"
+          fi
+        done < <(python3 - "${rc_file}" <<'PY_POST_PARSE'
+    import pathlib, re, sys
 
-lines = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
-cur_c = cur_a = None
-for line in lines:
-    s = line.strip()
-    m = re.fullmatch(r"\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]", s)
-    if m:
-        cur_c, cur_a = m.group(1), m.group(2)
-    elif s.startswith("[Containments]["):
-        cur_c = cur_a = None
-    elif s.startswith("plugin=") and cur_c and cur_a:
-        print(f"{cur_c}:{cur_a}:{s.split('=', 1)[1]}")
+    lines = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
+    cur_c = cur_a = None
+    for line in lines:
+        s = line.strip()
+        m = re.fullmatch(r"\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]", s)
+        if m:
+            cur_c, cur_a = m.group(1), m.group(2)
+        elif s.startswith("[Containments]["):
+            cur_c = cur_a = None
+        elif s.startswith("plugin=") and cur_c and cur_a:
+            print(f"{cur_c}:{cur_a}:{s.split('=', 1)[1]}")
 PY_POST_PARSE
-)
-    chown -R "${u_owner}" "${u_home}/.config" 2>/dev/null || true
-  done
+    )
+        chown -R "${u_owner}" "${u_home}/.config" 2>/dev/null || true
+      done
+fi
 fi
 
 
-echo "==> Fijando plantilla defaultPanel/contents/layout.js para nuevos usuarios..."
-if [ -f /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js ]; then
-  python3 - /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js <<'PY_JS_POST'
-import pathlib, re, sys
+if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
+    echo "==> Fijando plantilla defaultPanel/contents/layout.js para nuevos usuarios..."
+    if [ -f /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js ]; then
+      python3 - /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js <<'PY_JS_POST'
+    import pathlib, re, sys
+fi
 p = pathlib.Path(sys.argv[1])
 txt = p.read_text(encoding="utf-8")
 
@@ -571,6 +581,7 @@ if "sinergiaTasks" not in txt:
 
 p.write_text(txt, encoding="utf-8")
 PY_JS_POST
+fi
 fi
 
 

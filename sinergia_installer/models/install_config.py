@@ -34,6 +34,8 @@ class PartitionAssignment:
 
 @dataclass
 class InstallConfig:
+    install_mode: str = "offline"  # "offline" | "online"
+    desktop_env: str = "plasma"    # "plasma" | "gnome" | "xfce"
     locale: str = "es_AR.UTF-8"
     keymap: str = "us"
     timezone: str = "America/Argentina/Buenos_Aires"

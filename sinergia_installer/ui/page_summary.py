@@ -66,7 +66,14 @@ class SummaryPage(QWidget):
             list_html = "<ul>" + "".join(parts_html) + "</ul>" if parts_html else "Sin asignaciones<br>"
             disk_lines = f"<b>Esquema:</b> Manual{list_html}"
 
+        de_names = {"plasma": "KDE Plasma", "gnome": "GNOME", "xfce": "Xfce"}
+        mode_txt = (
+            f"Online ({de_names.get(c.desktop_env, c.desktop_env)})"
+            if c.install_mode == "online"
+            else "Offline (plasma-desktop)"
+        )
         self.lbl_summary.setText(
+            f"<b>Tipo de instalación:</b> {mode_txt}<br>"
             f"<b>Modo arranque:</b> {'UEFI' if p.is_uefi else 'BIOS / Legacy'}<br>"
             f"{disk_lines}"
             f"<b>Idioma / Teclado / Zona:</b> {c.locale} · {c.keymap} · {c.timezone}<br>"
