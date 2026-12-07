@@ -93,23 +93,29 @@ echo "==> [7/7] Regenerando initramfs e instalando GRUB..."
 echo "==> Inicializando keyring de pacman y claves de repositorios..."
 rm -rf /etc/pacman.d/gnupg
 pacman-key --init
-pacman-key --populate archlinux
 
-# Clave y keyring de sinergia-repo (con fallback a keyservers y descarga directa)
+POPULATE_RINGS=(archlinux)
+[[ -f /usr/share/pacman/keyrings/chaotic.gpg ]] && POPULATE_RINGS+=(chaotic)
+[[ -f /usr/share/pacman/keyrings/sinergia.gpg ]] && POPULATE_RINGS+=(sinergia)
+pacman-key --populate "${POPULATE_RINGS[@]}" || pacman-key --populate archlinux
+
+# Clave y keyring de sinergia-repo (priorizando archivo local del Live; red solo si falta)
 SINERGIA_KEY="33986859CBA9A0329EE9321E1AA165CC95EBE1F1"
 if [[ -s /etc/pacman.d/sinergia-repo.asc ]]; then
     pacman-key --add /etc/pacman.d/sinergia-repo.asc || true
 fi
-SINERGIA_KEY_TMP="/tmp/sinergia-repo.asc"
-rm -f "${SINERGIA_KEY_TMP}"
-
-for ks in "hkps://keyserver.ubuntu.com" "hkps://keys.openpgp.org" "hkps://pgp.mit.edu"; do
-    if pacman-key --keyserver "${ks}" --recv-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
-        break
-    fi
-done
 
 if ! pacman-key --list-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
+    for ks in "hkps://keyserver.ubuntu.com" "hkps://keys.openpgp.org" "hkps://pgp.mit.edu"; do
+        if pacman-key --keyserver "${ks}" --recv-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
+            break
+        fi
+    done
+fi
+
+if ! pacman-key --list-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
+    SINERGIA_KEY_TMP="/tmp/sinergia-repo.asc"
+    rm -f "${SINERGIA_KEY_TMP}"
     for url in \
         "https://nacho-telmo.github.io/sinergia-repo/x86_64/sinergia-repo.asc" \
         "https://nacho-telmo.github.io/sinergia-repo/sinergia-repo.asc" \
@@ -124,20 +130,29 @@ fi
 
 pacman-key --lsign-key "${SINERGIA_KEY}" || true
 
-# Clave, mirrorlist y keyring de chaotic-aur
+# Clave, mirrorlist y keyring de chaotic-aur (usando archivos locales del Live primero)
+CHAOTIC_KEY="3056513887B78AEB"
 if [[ ! -f /etc/pacman.d/chaotic-mirrorlist ]]; then
     cat >| /etc/pacman.d/chaotic-mirrorlist <<'EOF_CHAOTIC_MIRROR'
 Server = https://geo-mirror.chaotic.cx/$repo/$arch
 Server = https://cdn-mirror.chaotic.cx/$repo/$arch
 EOF_CHAOTIC_MIRROR
 fi
-pacman-key --recv-key 3056513887B78AEB --keyserver keyserver.ubuntu.com || \
-    pacman-key --recv-key 3056513887B78AEB || true
-pacman-key --lsign-key 3056513887B78AEB || true
+
+if ! pacman-key --list-keys "${CHAOTIC_KEY}" >/dev/null 2>&1; then
+    pacman-key --recv-key "${CHAOTIC_KEY}" --keyserver keyserver.ubuntu.com || \
+        pacman-key --recv-key "${CHAOTIC_KEY}" || true
+fi
+pacman-key --lsign-key "${CHAOTIC_KEY}" || true
+if [[ -f /usr/share/pacman/keyrings/chaotic.gpg ]]; then
+    pacman-key --populate chaotic || true
+fi
 
 pacman -Sy --noconfirm || true
-pacman -U --noconfirm https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst || true
-pacman-key --populate chaotic || true
+if [[ ! -f /usr/share/pacman/keyrings/chaotic.gpg ]]; then
+    pacman -U --noconfirm https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst || true
+    pacman-key --populate chaotic || true
+fi
 # Asegurar repositorios [chaotic-aur] y [sinergia-repo] en /etc/pacman.conf
 if ! grep -q '^\[chaotic-aur\]' /etc/pacman.conf; then
     cat >> /etc/pacman.conf <<'EOF_CHAOTIC_CONF'
