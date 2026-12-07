@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+DESKTOP_ENV="${DESKTOP_ENV:-plasma}"
 
 LOCALE="${LOCALE:-es_AR.UTF-8}"
 KEYMAP="${KEYMAP:-es}"
@@ -87,7 +88,28 @@ systemctl disable --now systemd-networkd.service systemd-networkd.socket systemd
 rm -rf /etc/systemd/network /etc/systemd/system/systemd-networkd-wait-online.service.d
 systemctl mask systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service
 systemctl enable NetworkManager.service
-systemctl enable sddm.service
+case "${DESKTOP_ENV}" in
+    gnome)
+        systemctl disable sddm.service lightdm.service 2>/dev/null || true
+        systemctl enable gdm.service
+        ;;
+    xfce)
+        systemctl disable sddm.service gdm.service 2>/dev/null || true
+        systemctl enable lightdm.service
+        ;;
+    *)
+        systemctl disable gdm.service lightdm.service 2>/dev/null || true
+        systemctl enable sddm.service
+        if [[ -d /usr/share/sddm/themes/sinergia ]]; then
+            mkdir -p /etc/sddm.conf.d
+            cat >| /etc/sddm.conf.d/theme.conf <<'EOF_SDDM_THEME'
+[Theme]
+Current=sinergia
+EOF_SDDM_THEME
+            chmod 0644 /etc/sddm.conf.d/theme.conf
+        fi
+        ;;
+esac
 
 echo "==> [7/7] Regenerando initramfs e instalando GRUB..."
 echo "==> Inicializando keyring de pacman y claves de repositorios..."
@@ -99,38 +121,14 @@ POPULATE_RINGS=(archlinux)
 [[ -f /usr/share/pacman/keyrings/sinergia.gpg ]] && POPULATE_RINGS+=(sinergia)
 pacman-key --populate "${POPULATE_RINGS[@]}" || pacman-key --populate archlinux
 
-# Clave y keyring de sinergia-repo (priorizando archivo local del Live; red solo si falta)
+# Clave y keyring de sinergia-repo (siempre priorizando archivos locales del Live)
 SINERGIA_KEY="33986859CBA9A0329EE9321E1AA165CC95EBE1F1"
 if [[ -s /etc/pacman.d/sinergia-repo.asc ]]; then
     pacman-key --add /etc/pacman.d/sinergia-repo.asc || true
 fi
-
-if ! pacman-key --list-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
-    for ks in "hkps://keyserver.ubuntu.com" "hkps://keys.openpgp.org" "hkps://pgp.mit.edu"; do
-        if pacman-key --keyserver "${ks}" --recv-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
-            break
-        fi
-    done
-fi
-
-if ! pacman-key --list-keys "${SINERGIA_KEY}" >/dev/null 2>&1; then
-    SINERGIA_KEY_TMP="/tmp/sinergia-repo.asc"
-    rm -f "${SINERGIA_KEY_TMP}"
-    for url in \
-        "https://nacho-telmo.github.io/sinergia-repo/x86_64/sinergia-repo.asc" \
-        "https://nacho-telmo.github.io/sinergia-repo/sinergia-repo.asc" \
-        "https://nacho-telmo.github.io/sinergia-repo/x86_64/sinergia.gpg"; do
-        if curl -fsSL "${url}" -o "${SINERGIA_KEY_TMP}" 2>/dev/null && [[ -s "${SINERGIA_KEY_TMP}" ]]; then
-            pacman-key --add "${SINERGIA_KEY_TMP}" || true
-            break
-        fi
-    done
-    rm -f "${SINERGIA_KEY_TMP}"
-fi
-
 pacman-key --lsign-key "${SINERGIA_KEY}" || true
 
-# Clave, mirrorlist y keyring de chaotic-aur (usando archivos locales del Live primero)
+# Clave, mirrorlist y keyring de chaotic-aur (siempre usando archivos locales del Live)
 CHAOTIC_KEY="3056513887B78AEB"
 if [[ ! -f /etc/pacman.d/chaotic-mirrorlist ]]; then
     cat >| /etc/pacman.d/chaotic-mirrorlist <<'EOF_CHAOTIC_MIRROR'
@@ -138,21 +136,13 @@ Server = https://geo-mirror.chaotic.cx/$repo/$arch
 Server = https://cdn-mirror.chaotic.cx/$repo/$arch
 EOF_CHAOTIC_MIRROR
 fi
-
-if ! pacman-key --list-keys "${CHAOTIC_KEY}" >/dev/null 2>&1; then
-    pacman-key --recv-key "${CHAOTIC_KEY}" --keyserver keyserver.ubuntu.com || \
-        pacman-key --recv-key "${CHAOTIC_KEY}" || true
+if pacman-key --list-keys "${CHAOTIC_KEY}" >/dev/null 2>&1; then
+    pacman-key --lsign-key "${CHAOTIC_KEY}" || true
 fi
-pacman-key --lsign-key "${CHAOTIC_KEY}" || true
 if [[ -f /usr/share/pacman/keyrings/chaotic.gpg ]]; then
     pacman-key --populate chaotic || true
 fi
-
 pacman -Sy --noconfirm || true
-if [[ ! -f /usr/share/pacman/keyrings/chaotic.gpg ]]; then
-    pacman -U --noconfirm https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst || true
-    pacman-key --populate chaotic || true
-fi
 # Asegurar repositorios [chaotic-aur] y [sinergia-repo] en /etc/pacman.conf
 if ! grep -q '^\[chaotic-aur\]' /etc/pacman.conf; then
     cat >> /etc/pacman.conf <<'EOF_CHAOTIC_CONF'
@@ -171,7 +161,30 @@ Server = https://nacho-telmo.github.io/sinergia-repo/$arch
 EOF_SINERGIA_CONF
 fi
 
-pacman -Sy --noconfirm sinergia-keyring || true
+echo "==> Asegurando clave y confianza de chaotic-aur..."
+export GNUPGHOME=/etc/pacman.d/gnupg
+pacman-key --init || true
+pacman-key --populate archlinux || true
+for keyfile in /usr/share/pacman/keyrings/chaotic.gpg /etc/pacman.d/chaotic-keyring.gpg; do
+  [ -f "$keyfile" ] && pacman-key --add "$keyfile" || true
+done
+pacman-key --recv-key 3056513887B78AEB --keyserver hkps://keyserver.ubuntu.com || pacman-key --recv-key 3056513887B78AEB --keyserver hkps://keys.openpgp.org || pacman-key --recv-key 3056513887B78AEB --keyserver hkps://pgp.mit.edu || true
+pacman-key --lsign-key 3056513887B78AEB || true
+pacman-key --populate chaotic archlinux || true
+rm -f /var/cache/pacman/pkg/*.part /var/cache/pacman/pkg/yay-*.pkg.tar.* 2>/dev/null || true
+
+echo "==> Sincronizando bases de datos y paquetes de Sinergia..."
+pacman -Syy --noconfirm || true
+pacman -S --needed --noconfirm chaotic-keyring || true
+pacman-key --populate chaotic archlinux || true
+pacman -S --needed --noconfirm sinergia-keyring || echo "Aviso: no se pudo instalar sinergia-keyring"
+pacman -S --needed --noconfirm sinergia-welcome || echo "Aviso: no se pudo instalar sinergia-welcome"
+for pkg in discover plasma-bigscreen; do
+  if pacman -Qi "$pkg" >/dev/null 2>&1; then
+    echo "==> Eliminando paquete no deseado: $pkg"
+    pacman -Rns --noconfirm "$pkg" || pacman -Rdd --noconfirm "$pkg" || true
+  fi
+done
 pacman -S --needed --noconfirm base-devel qt5-base os-prober ntfs-3g || true
 
 # Configurar mapa de teclado elegido en consola, X11 y KDE Plasma Wayland
@@ -554,8 +567,8 @@ if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
     echo "==> Fijando plantilla defaultPanel/contents/layout.js para nuevos usuarios..."
     if [ -f /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js ]; then
       python3 - /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js <<'PY_JS_POST'
-    import pathlib, re, sys
-fi
+import pathlib, re, sys
+
 p = pathlib.Path(sys.argv[1])
 txt = p.read_text(encoding="utf-8")
 
@@ -581,183 +594,41 @@ if "sinergiaTasks" not in txt:
 
 p.write_text(txt, encoding="utf-8")
 PY_JS_POST
-fi
-fi
+    fi
 
-
-echo "==> Configurando tema KSplash Sinergia por defecto..."
-mkdir -p /etc/skel/.config
-cat >| /etc/skel/.config/ksplashrc <<'EOF_POST_KSPLASH_RC'
+    echo "==> Configurando tema KSplash Sinergia por defecto..."
+    mkdir -p /etc/skel/.config
+    cat >| /etc/skel/.config/ksplashrc <<'EOF_POST_KSPLASH_RC'
 [KSplash]
 Theme=org.sinergia.desktop
 Engine=KSplashQML
 EOF_POST_KSPLASH_RC
-chmod 0644 /etc/skel/.config/ksplashrc
+    chmod 0644 /etc/skel/.config/ksplashrc
 
-for u_home in /home/*; do
-  [ -d "${u_home}" ] || continue
-  u_owner="$(stat -c '%U:%G' "${u_home}")"
-  mkdir -p "${u_home}/.config"
-  cp -f /etc/skel/.config/ksplashrc "${u_home}/.config/ksplashrc"
-  chown -R "${u_owner}" "${u_home}/.config" 2>/dev/null || true
-done
+    for u_home in /home/*; do
+      [ -d "${u_home}" ] || continue
+      u_owner="$(stat -c '%U:%G' "${u_home}")"
+      mkdir -p "${u_home}/.config"
+      cp -f /etc/skel/.config/ksplashrc "${u_home}/.config/ksplashrc"
+      chown -R "${u_owner}" "${u_home}/.config" 2>/dev/null || true
+    done
 
-
-mkdir -p /etc/xdg
-cat >| /etc/xdg/ksplashrc <<'EOF_POST_XDG_KSPLASH'
+    mkdir -p /etc/xdg
+    cat >| /etc/xdg/ksplashrc <<'EOF_POST_XDG_KSPLASH'
 [KSplash]
 Theme=org.sinergia.desktop
 Engine=KSplashQML
 EOF_POST_XDG_KSPLASH
-chmod 0644 /etc/xdg/ksplashrc
+    chmod 0644 /etc/xdg/ksplashrc
+fi
 
 
 echo "==> Configurando tema GRUB Sinergia (placa industrial de acero)..."
 configure_sinergia_grub_theme() {
-    local asset_src="/usr/share/sinergia/grub-steel-bg.png"
-    if [[ ! -f "$asset_src" ]]; then
-        for fallback in \
-            "/home/nacho/sinergia-installer/iso-profile-snapshot/airootfs-assets/grub-steel-bg.png" \
-            "/usr/share/backgrounds/sinergia/Placa industrial de acero con árbol Sinergia.png"
-        do
-            if [[ -f "$fallback" ]]; then
-                mkdir -p /usr/share/sinergia
-                cp -f "$fallback" "$asset_src"
-                break
-            fi
-        done
-    fi
-
-    local theme_dir="/boot/grub/themes/sinergia"
-    local steel_bg=""
-    local candidate
-
-    for candidate in \
-        "/usr/share/sinergia/grub-steel-bg.png" \
-        "/usr/share/backgrounds/sinergia/Placa industrial de acero con árbol Sinergia.png" \
-        "/home/nacho/Descargas/Telegram Desktop/Placa industrial de acero con árbol Sinergia.png"
-    do
-        if [[ -f "$candidate" ]]; then
-            steel_bg="$candidate"
-            break
-        fi
-    done
-
-    if [[ ! -d /boot/grub ]] || ! command -v grub-mkconfig >/dev/null 2>&1; then
-        echo "[sinergia-post-install] GRUB no presente o grub-mkconfig no disponible; se omite el tema GRUB."
-        return 0
-    fi
-
-    mkdir -p "$theme_dir"
-
-    if [[ -n "$steel_bg" ]] && command -v magick >/dev/null 2>&1; then
-        magick "$steel_bg" -resize 1920x1080^ -gravity center -extent 1920x1080 -brightness-contrast -18x-5 "$theme_dir/background.png"
-    elif [[ -n "$steel_bg" ]]; then
-        cp -f "$steel_bg" "$theme_dir/background.png"
-    fi
-
-    if command -v grub-mkfont >/dev/null 2>&1; then
-        local font_reg font_bold
-        font_reg="$(find /usr/share/fonts -name "DejaVuSans.ttf" 2>/dev/null | head -n 1)"
-        font_bold="$(find /usr/share/fonts -name "DejaVuSans-Bold.ttf" 2>/dev/null | head -n 1)"
-        [[ -n "$font_reg" ]] && grub-mkfont -s 14 -o "$theme_dir/dejavu-14.pf2" "$font_reg"
-        [[ -n "$font_reg" ]] && grub-mkfont -s 18 -o "$theme_dir/dejavu-18.pf2" "$font_reg"
-        [[ -n "$font_bold" ]] && grub-mkfont -s 24 -o "$theme_dir/dejavu-bold-24.pf2" "$font_bold"
-    fi
-
-    if command -v magick >/dev/null 2>&1; then
-        magick -size 760x42 xc:none -fill "rgba(18,24,33,0.78)" -stroke "rgba(56,189,248,0.28)" -strokewidth 1 -draw "roundrectangle 0,0 759,41 8,8" "$theme_dir/item_n.png"
-        magick -size 760x42 xc:none -fill "rgba(14,116,184,0.85)" -stroke "#38bdf8" -strokewidth 1 -draw "roundrectangle 0,0 759,41 8,8" "$theme_dir/item_c.png"
-    fi
-
-    cat <<'EOF_THEME_TXT' > "$theme_dir/theme.txt"
-title-text: ""
-desktop-image: "background.png"
-desktop-color: "#11151c"
-terminal-font: "DejaVu Sans Regular 14"
-terminal-left: "10%"
-terminal-top: "10%"
-terminal-width: "80%"
-terminal-height: "80%"
-
-+ boot_menu {
-    left = 50%-380
-    top = 56%
-    width = 760
-    height = 29%
-    item_font = "DejaVu Sans Regular 18"
-    item_color = "#e2e8f0"
-    selected_item_font = "DejaVu Sans Bold 18"
-    selected_item_color = "#ffffff"
-    item_height = 44
-    item_padding = 14
-    item_spacing = 8
-    icon_width = 0
-    icon_height = 0
-    item_pixmap_style = "item_*.png"
-    selected_item_pixmap_style = "item_*.png"
-}
-
-+ progress_bar {
-    id = "__timeout__"
-    left = 50%-260
-    top = 86%
-    width = 520
-    height = 10
-    fg_color = "#38bdf8"
-    bg_color = "#1e293b"
-    border_color = "#334155"
-}
-
-+ label {
-    id = "__timeout__"
-    left = 20%
-    top = 88.5%
-    width = 60%
-    align = "center"
-    text = "Iniciando automáticamente en %d s..."
-    color = "#cbd5e1"
-    font = "DejaVu Sans Regular 14"
-}
-
-+ label {
-    left = 15%
-    top = 93.5%
-    width = 70%
-    align = "center"
-    text = "Enter: Iniciar   |   e: Editar parámetros   |   c: Consola GRUB"
-    color = "#94a3b8"
-    font = "DejaVu Sans Regular 14"
-}
-EOF_THEME_TXT
-
+    rm -rf /boot/grub/themes/sinergia
     if [[ -f /etc/default/grub ]]; then
-        python3 - <<'EOF_PY'
-from pathlib import Path
-p = Path("/etc/default/grub")
-lines = p.read_text(encoding="utf-8").splitlines()
-seen_theme = False
-seen_gfx = False
-out = []
-for line in lines:
-    if line.startswith("#GRUB_THEME=") or line.startswith("GRUB_THEME="):
-        if not seen_theme:
-            out.append('GRUB_THEME="/boot/grub/themes/sinergia/theme.txt"')
-            seen_theme = True
-    elif line.startswith("#GRUB_GFXMODE=") or line.startswith("GRUB_GFXMODE="):
-        if not seen_gfx:
-            out.append("GRUB_GFXMODE=1920x1080,auto")
-            seen_gfx = True
-    else:
-        out.append(line)
-if not seen_theme:
-    out.append('GRUB_THEME="/boot/grub/themes/sinergia/theme.txt"')
-if not seen_gfx:
-    out.append("GRUB_GFXMODE=1920x1080,auto")
-p.write_text("\n".join(out) + "\n", encoding="utf-8")
-EOF_PY
+        sed -i '/^GRUB_THEME=/d; /^GRUB_GFXMODE=/d' /etc/default/grub
     fi
-
     grub-mkconfig -o /boot/grub/grub.cfg || true
 }
 

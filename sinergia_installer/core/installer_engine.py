@@ -15,6 +15,7 @@ def build_chroot_env(config: InstallConfig) -> dict[str, str]:
         "ROOT_PASSWORD": root_pw,
         "SUDO_NOPASSWD": "1" if config.sudo_nopasswd else "0",
         "IS_UEFI": "1" if config.partitions.is_uefi else "0",
+        "DESKTOP_ENV": config.desktop_env,
     }
 
 
@@ -251,7 +252,7 @@ class InstallerEngine(QObject):
 
         if config.install_mode == "online":
             de_pkgs_map = {
-                "plasma": "plasma-desktop sddm sddm-kcm konsole dolphin kate ark spectacle gwenview plasma-nm plasma-pa kscreen bluedevil",
+                "plasma": "plasma sddm sddm-kcm konsole dolphin htop kcalc",
                 "gnome": "gnome gdm gnome-tweaks file-roller",
                 "xfce": "xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet gvfs pavucontrol",
             }
@@ -259,22 +260,25 @@ class InstallerEngine(QObject):
             base_pkgs = (
                 "base linux linux-firmware networkmanager grub efibootmgr sudo "
                 "pipewire pipewire-pulse wireplumber os-prober ntfs-3g base-devel "
-                "fastfetch firefox git nano vim less man-db xdg-user-dirs xdg-utils"
+                "fastfetch firefox git nano less man-db xdg-user-dirs xdg-utils"
             )
             prep_online_cmd = (
                 "set -e; "
-                "mkdir -p /mnt/etc/pacman.d /mnt/usr/share/pacman/keyrings; "
-                "cp -f /etc/pacman.conf /mnt/etc/pacman.conf; "
+                "rm -rf /mnt/usr/share/pacman/keyrings; "
+                "mkdir -p /mnt/etc/pacman.d /mnt/usr/share/pacman/keyrings /mnt/var/cache/pacman/pkg; "
+                "cp -f /etc/pacman.conf /mnt/etc/pacman.pacstrap.conf; "
                 "for f in /etc/pacman.d/mirrorlist /etc/pacman.d/sinergia-repo.asc /etc/pacman.d/chaotic-mirrorlist; do "
                 '  [ -f "$f" ] && cp -f "$f" /mnt/etc/pacman.d/; '
                 "done; "
-                "if [ -d /usr/share/pacman/keyrings ]; then cp -a /usr/share/pacman/keyrings/. /mnt/usr/share/pacman/keyrings/; fi; "
-                "python3 -c 'from pathlib import Path; p=Path(\"/mnt/etc/pacman.conf\"); t=p.read_text(); nl=chr(10); "
-                "p.write_text(t.replace(\"#[multilib]\"+nl+\"#Include = /etc/pacman.d/mirrorlist\", \"[multilib]\"+nl+\"Include = /etc/pacman.d/mirrorlist\")) if \"#[multilib]\" in t else None'"
+                "python3 -c \"from pathlib import Path; p = Path('/mnt/etc/pacman.pacstrap.conf'); t = p.read_text(encoding='utf-8'); nl = chr(10); t = t.replace('#[multilib]' + nl + '#Include = /etc/pacman.d/mirrorlist', '[multilib]' + nl + 'Include = /etc/pacman.d/mirrorlist'); p.write_text(t, encoding='utf-8')\"; "
+                "[ -f /mnt/etc/pacman.pacstrap.conf ]"
             )
             pacstrap_cmd = (
-                f"set -e; pacstrap -K -C /mnt/etc/pacman.conf /mnt {base_pkgs} {de_pkgs}; "
-                "cp -f /mnt/etc/pacman.conf /mnt/etc/pacman.conf.sinergia.bak || true"
+                "set -eo pipefail; "
+                "mkdir -p /mnt/var/cache/pacman/pkg; "
+                f"pacstrap -K -C /mnt/etc/pacman.pacstrap.conf /mnt {base_pkgs} {de_pkgs} < /dev/null; "
+                "rm -f /mnt/etc/pacman.pacstrap.conf; "
+                "cp -f /etc/pacman.conf /mnt/etc/pacman.conf || true"
             )
             assets_sync_cmd = (
                 "set -e; "
