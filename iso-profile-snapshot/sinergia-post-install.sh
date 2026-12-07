@@ -159,22 +159,73 @@ fi
 pacman -Sy --noconfirm sinergia-keyring || true
 pacman -S --needed --noconfirm base-devel qt5-base os-prober ntfs-3g || true
 
-# Configurar mapa de teclado en español para consola, X11 y Wayland/KDE
+# Configurar mapa de teclado elegido en consola, X11 y KDE Plasma Wayland
 KEYMAP="${KEYMAP:-es}"
 printf 'KEYMAP=%s\n' "${KEYMAP}" >| /etc/vconsole.conf
+
+XKB_LAYOUT="${KEYMAP}"
+XKB_VARIANT=""
+case "${KEYMAP}" in
+    la-latin1|latam) XKB_LAYOUT="latam" ;;
+    es|es-cp850|es-olpc) XKB_LAYOUT="es" ;;
+    us) XKB_LAYOUT="us" ;;
+    us-acentos|us-intl) XKB_LAYOUT="us"; XKB_VARIANT="intl" ;;
+    br-abnt2|br-abnt) XKB_LAYOUT="br" ;;
+    pt-latin1|pt-latin9) XKB_LAYOUT="pt" ;;
+    fr|fr-latin1|fr-latin9) XKB_LAYOUT="fr" ;;
+    de|de-latin1|de-latin1-nodeadkeys) XKB_LAYOUT="de" ;;
+    it|it2) XKB_LAYOUT="it" ;;
+    uk) XKB_LAYOUT="gb" ;;
+    *)
+        if command -v localectl >/dev/null 2>&1; then
+            XKB_LAYOUT="$(localectl list-x11-keymap-layouts 2>/dev/null | grep -Fx "${KEYMAP}" || printf '%s' "${KEYMAP%%-*}")"
+        else
+            XKB_LAYOUT="${KEYMAP%%-*}"
+        fi
+        ;;
+esac
+[[ -z "${XKB_LAYOUT}" ]] && XKB_LAYOUT="us"
+
 if command -v localectl >/dev/null 2>&1; then
-    localectl set-x11-keymap "${KEYMAP}" || true
+    if [[ -n "${XKB_VARIANT}" ]]; then
+        localectl set-x11-keymap "${XKB_LAYOUT}" pc105 "${XKB_VARIANT}" || true
+    else
+        localectl set-x11-keymap "${XKB_LAYOUT}" pc105 || true
+    fi
 fi
-if [[ ! -f /etc/X11/xorg.conf.d/00-keyboard.conf ]]; then
-    mkdir -p /etc/X11/xorg.conf.d
-    cat >| /etc/X11/xorg.conf.d/00-keyboard.conf <<EOF_X11_KB
+
+mkdir -p /etc/X11/xorg.conf.d
+cat >| /etc/X11/xorg.conf.d/00-keyboard.conf <<EOF_X11_KB
 Section "InputClass"
         Identifier "system-keyboard"
         MatchIsKeyboard "on"
-        Option "XkbLayout" "${KEYMAP}"
-EndSection
+        Option "XkbLayout" "${XKB_LAYOUT}"
+        Option "XkbModel" "pc105"
 EOF_X11_KB
+if [[ -n "${XKB_VARIANT}" ]]; then
+    printf '        Option "XkbVariant" "%s"\n' "${XKB_VARIANT}" >> /etc/X11/xorg.conf.d/00-keyboard.conf
 fi
+printf 'EndSection\n' >> /etc/X11/xorg.conf.d/00-keyboard.conf
+
+mkdir -p /etc/skel/.config
+cat >| /etc/skel/.config/kxkbrc <<EOF_KXKB
+[Layout]
+DisplayNames=
+LayoutList=${XKB_LAYOUT}
+ResetOldOptions=true
+Use=true
+EOF_KXKB
+if [[ -n "${XKB_VARIANT}" ]]; then
+    printf 'VariantList=%s\n' "${XKB_VARIANT}" >> /etc/skel/.config/kxkbrc
+fi
+
+for user_home in /home/*; do
+    [[ -d "${user_home}" ]] || continue
+    owner="$(stat -c '%u:%g' "${user_home}" 2>/dev/null || true)"
+    mkdir -p "${user_home}/.config"
+    cp -f /etc/skel/.config/kxkbrc "${user_home}/.config/kxkbrc"
+    [[ -n "${owner}" ]] && chown -R "${owner}" "${user_home}/.config"
+done
 
 rm -f /etc/mkinitcpio.conf.d/archiso.conf
 if pacman -Qi mkinitcpio-archiso >/dev/null 2>&1; then
