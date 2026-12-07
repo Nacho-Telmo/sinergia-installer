@@ -88,6 +88,15 @@ systemctl disable --now systemd-networkd.service systemd-networkd.socket systemd
 rm -rf /etc/systemd/network /etc/systemd/system/systemd-networkd-wait-online.service.d
 systemctl mask systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service
 systemctl enable NetworkManager.service
+if [[ "${ENABLE_BLUETOOTH:-0}" == "1" ]]; then
+    systemctl enable bluetooth.service 2>/dev/null || true
+fi
+if [[ "${ENABLE_PRINTING:-0}" == "1" ]]; then
+    systemctl enable cups.service avahi-daemon.service 2>/dev/null || true
+fi
+if [[ "${ENABLE_FIREWALL:-0}" == "1" ]]; then
+    systemctl enable ufw.service 2>/dev/null || true
+fi
 case "${DESKTOP_ENV}" in
     gnome)
         systemctl disable sddm.service lightdm.service 2>/dev/null || true
@@ -143,6 +152,17 @@ if [[ -f /usr/share/pacman/keyrings/chaotic.gpg ]]; then
     pacman-key --populate chaotic || true
 fi
 pacman -Sy --noconfirm || true
+# Asegurar repositorio [multilib] en /etc/pacman.conf
+if grep -q '^#\[multilib\]' /etc/pacman.conf; then
+    sed -i '/^#\[multilib\]/,/^#Include = \/etc\/pacman.d\/mirrorlist/ s/^#//' /etc/pacman.conf
+elif ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+    cat >> /etc/pacman.conf <<'EOF_MULTILIB_CONF'
+
+[multilib]
+Include = /etc/pacman.d/mirrorlist
+EOF_MULTILIB_CONF
+fi
+
 # Asegurar repositorios [chaotic-aur] y [sinergia-repo] en /etc/pacman.conf
 if ! grep -q '^\[chaotic-aur\]' /etc/pacman.conf; then
     cat >> /etc/pacman.conf <<'EOF_CHAOTIC_CONF'
@@ -179,7 +199,20 @@ pacman -S --needed --noconfirm chaotic-keyring || true
 pacman-key --populate chaotic archlinux || true
 pacman -S --needed --noconfirm sinergia-keyring || echo "Aviso: no se pudo instalar sinergia-keyring"
 pacman -S --needed --noconfirm sinergia-welcome || echo "Aviso: no se pudo instalar sinergia-welcome"
-for pkg in discover plasma-bigscreen; do
+if [[ -n "${POST_EXTRA_PKGS:-}" ]]; then
+    read -r -a _post_pkgs <<< "${POST_EXTRA_PKGS}"
+    if (( ${#_post_pkgs[@]} > 0 )); then
+        echo "==> Instalando paquetes adicionales seleccionados: ${_post_pkgs[*]}"
+        for _pkg in "${_post_pkgs[@]}"; do
+            if pacman -Si "$_pkg" >/dev/null 2>&1; then
+                pacman -S --noconfirm --needed "$_pkg" || echo "Aviso: falló la instalación de $_pkg"
+            else
+                echo "Aviso: paquete '$_pkg' no encontrado en los repositorios sincronizados"
+            fi
+        done
+    fi
+fi
+for pkg in discover plasma-bigscreen plasma-welcome; do
   if pacman -Qi "$pkg" >/dev/null 2>&1; then
     echo "==> Eliminando paquete no deseado: $pkg"
     pacman -Rns --noconfirm "$pkg" || pacman -Rdd --noconfirm "$pkg" || true
@@ -537,12 +570,25 @@ if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
         while IFS=: read -r c_id a_id plugin; do
           [ -n "${c_id}" ] && [ -n "${a_id}" ] || continue
           if [ "${plugin}" = "org.kde.plasma.kickoff" ]; then
+# Detectar lanzador de navegador instalado para el panel de Plasma
+BROWSER_LAUNCHER=""
+for _b_desktop in firefox.desktop chromium.desktop librewolf.desktop zen.desktop brave-browser.desktop; do
+    if [[ -f "/usr/share/applications/${_b_desktop}" ]]; then
+        BROWSER_LAUNCHER="applications:${_b_desktop}"
+        break
+    fi
+done
+export BROWSER_LAUNCHER
+PANEL_LAUNCHERS="applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop"
+if [[ -n "${BROWSER_LAUNCHER}" ]]; then
+    PANEL_LAUNCHERS="${PANEL_LAUNCHERS},${BROWSER_LAUNCHER}"
+fi
             kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key icon "/usr/share/pixmaps/sinergia-linux.png"
           elif [ "${plugin}" = "org.kde.plasma.icontasks" ]; then
-            kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop"
+            kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "${PANEL_LAUNCHERS}"
           fi
         done < <(python3 - "${rc_file}" <<'PY_POST_PARSE'
-    import pathlib, re, sys
+    import os, pathlib, re, sys
 
     lines = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
     cur_c = cur_a = None
@@ -567,7 +613,7 @@ if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
     echo "==> Fijando plantilla defaultPanel/contents/layout.js para nuevos usuarios..."
     if [ -f /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js ]; then
       python3 - /usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js <<'PY_JS_POST'
-import pathlib, re, sys
+import os, pathlib, re, sys
 
 p = pathlib.Path(sys.argv[1])
 txt = p.read_text(encoding="utf-8")
@@ -577,16 +623,18 @@ kickoff_rep = (
     'sinergiaKickoff.currentConfigGroup = ["General"];\n'
     'sinergiaKickoff.writeConfig("icon", "/usr/share/pixmaps/sinergia-linux.png");'
 )
+browser_launcher = os.environ.get("BROWSER_LAUNCHER", "").strip()
+browser_entry = f', "{browser_launcher}"' if browser_launcher else ""
 icontasks_rep = (
-    'var sinergiaTasks = panel.addWidget("org.kde.plasma.icontasks");\n'
-    'sinergiaTasks.currentConfigGroup = ["General"];\n'
+    'var sinergiaTasks = panel.addWidget("org.kde.plasma.icontasks");\\n'
+    'sinergiaTasks.currentConfigGroup = ["General"];\\n'
     'sinergiaTasks.writeConfig("launchers", ['
     '"applications:systemsettings.desktop", '
     '"applications:org.kde.dolphin.desktop", '
-    '"applications:org.kde.konsole.desktop", '
-    '"applications:firefox.desktop"]);\n'
+    '"applications:org.kde.konsole.desktop"'
+    + browser_entry
+    + ']);\\n'
 )
-
 if "sinergiaKickoff" not in txt:
     txt = re.sub(r'panel\.addWidget\("org\.kde\.plasma\.kickoff"\);?', kickoff_rep, txt, count=1)
 if "sinergiaTasks" not in txt:

@@ -16,6 +16,10 @@ def build_chroot_env(config: InstallConfig) -> dict[str, str]:
         "SUDO_NOPASSWD": "1" if config.sudo_nopasswd else "0",
         "IS_UEFI": "1" if config.partitions.is_uefi else "0",
         "DESKTOP_ENV": config.desktop_env,
+        "ENABLE_BLUETOOTH": "1" if config.enable_bluetooth else "0",
+        "ENABLE_PRINTING": "1" if config.enable_printing else "0",
+        "ENABLE_FIREWALL": "1" if config.enable_firewall else "0",
+        "POST_EXTRA_PKGS": " ".join(dict.fromkeys(config.post_packages)),
     }
 
 
@@ -260,7 +264,7 @@ class InstallerEngine(QObject):
             base_pkgs = (
                 "base linux linux-firmware networkmanager grub efibootmgr sudo "
                 "pipewire pipewire-pulse wireplumber os-prober ntfs-3g base-devel "
-                "fastfetch firefox git nano less man-db xdg-user-dirs xdg-utils"
+                "fastfetch git nano less man-db xdg-user-dirs xdg-utils"
             )
             prep_online_cmd = (
                 "set -e; "
@@ -273,10 +277,13 @@ class InstallerEngine(QObject):
                 "python3 -c \"from pathlib import Path; p = Path('/mnt/etc/pacman.pacstrap.conf'); t = p.read_text(encoding='utf-8'); nl = chr(10); t = t.replace('#[multilib]' + nl + '#Include = /etc/pacman.d/mirrorlist', '[multilib]' + nl + 'Include = /etc/pacman.d/mirrorlist'); p.write_text(t, encoding='utf-8')\"; "
                 "[ -f /mnt/etc/pacman.pacstrap.conf ]"
             )
+            extra_pkgs = " ".join(dict.fromkeys(config.extra_packages))
             pacstrap_cmd = (
                 "set -eo pipefail; "
                 "mkdir -p /mnt/var/cache/pacman/pkg; "
-                f"pacstrap -K -C /mnt/etc/pacman.pacstrap.conf /mnt {base_pkgs} {de_pkgs} < /dev/null; "
+                "set -eo pipefail; "
+                "mkdir -p /mnt/var/cache/pacman/pkg; "
+                f"pacstrap -K -C /mnt/etc/pacman.pacstrap.conf /mnt {base_pkgs} {de_pkgs} {extra_pkgs} < /dev/null; "
                 "rm -f /mnt/etc/pacman.pacstrap.conf; "
                 "cp -f /etc/pacman.conf /mnt/etc/pacman.conf || true"
             )
@@ -287,7 +294,12 @@ class InstallerEngine(QObject):
                 "[ -x /usr/local/bin/sinergia-patch-panel ] && cp -f /usr/local/bin/sinergia-patch-panel /mnt/usr/local/bin/sinergia-patch-panel || true; "
                 "[ -f /usr/share/pixmaps/sinergia-linux.png ] && cp -f /usr/share/pixmaps/sinergia-linux.png /mnt/usr/share/pixmaps/sinergia-linux.png || true; "
                 "[ -d /usr/share/backgrounds/sinergia ] && cp -a /usr/share/backgrounds/sinergia /mnt/usr/share/backgrounds/ || true; "
-                "[ -d /usr/share/sinergia ] && cp -a /usr/share/sinergia/. /mnt/usr/share/sinergia/ || true"
+                "[ -d /usr/share/sinergia ] && cp -a /usr/share/sinergia/. /mnt/usr/share/sinergia/ || true; "
+                "mkdir -p /mnt/usr/share/sddm/themes /mnt/etc/sddm.conf.d /mnt/usr/share/plasma/look-and-feel; "
+                "[ -d /usr/share/sddm/themes/sinergia-sddm ] && cp -a /usr/share/sddm/themes/sinergia-sddm /mnt/usr/share/sddm/themes/ || true; "
+                "[ -f /etc/sddm.conf.d/10-sinergia-theme.conf ] && cp -f /etc/sddm.conf.d/10-sinergia-theme.conf /mnt/etc/sddm.conf.d/10-sinergia-theme.conf || true; "
+                "[ -d /usr/share/plasma/look-and-feel/org.sinergia.desktop ] && cp -a /usr/share/plasma/look-and-feel/org.sinergia.desktop /mnt/usr/share/plasma/look-and-feel/ || true; "
+                "rm -f /mnt/etc/sddm.conf.d/autologin.conf"
             )
             plan.append(("Preparar repositorios y llaveros en /mnt (modo Online)", ["bash", "-c", prep_online_cmd]))
             plan.append((f"Descargar e instalar base + {config.desktop_env.upper()} con pacstrap", ["bash", "-c", pacstrap_cmd]))
@@ -302,6 +314,7 @@ class InstallerEngine(QObject):
             plan.append(("Generar /mnt/etc/fstab", ["bash", "-c", fstab_cmd]))
             plan.append(("Copiar llaveros y claves locales desde el Live a /mnt", ["bash", "-c", keyrings_cmd]))
             plan.append(("Habilitar repositorio [multilib] en /mnt/etc/pacman.conf", ["bash", "-c", ml_cmd]))
+            plan.append(("Desactivar autologin del Live en SDDM destino", ["rm", "-f", "/mnt/etc/sddm.conf.d/autologin.conf"]))
             plan.append(("Asignar permisos de ejecución al script de post-instalación", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
         env_vars = [f"{k}={v}" for k, v in build_chroot_env(config).items()]
         plan.append(("Configurar zona horaria, usuario y bootloader en /mnt", ["arch-chroot", "/mnt", "env", *env_vars, "bash", "/usr/local/bin/sinergia-post-install.sh"]))

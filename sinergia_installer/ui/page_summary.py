@@ -79,6 +79,14 @@ class SummaryPage(QWidget):
             f"<b>Idioma / Teclado / Zona:</b> {c.locale} · {c.keymap} · {c.timezone}<br>"
             f"<b>Usuario / Hostname:</b> {c.username} ({c.full_name}) en <code>{c.hostname}</code>"
             f"{' · <i>sudo sin contraseña</i>' if c.sudo_nopasswd else ''}"
+            + (
+                f"<br><b>Base/Extras Online:</b> "
+                f"{', '.join(c.extra_packages) if c.extra_packages else 'Ninguno'}" "<br>"
+                f"<b>Post-instalación (chaotic/repo):</b> "
+                f"{', '.join(c.post_packages) if c.post_packages else 'Ninguno'}" " · "
+                f"BT={'Sí' if c.enable_bluetooth else 'No'}, Impresión={'Sí' if c.enable_printing else 'No'}, Firewall={'Sí' if c.enable_firewall else 'No'}"
+                if c.install_mode == "online" else ""
+            )
         )
 
         steps = self.engine.build_plan(c)
