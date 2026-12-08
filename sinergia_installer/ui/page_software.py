@@ -61,11 +61,18 @@ class SoftwarePage(QWidget):
             return "skanpage", "Escáneres — SANE + Skanpage (sane, skanpage)"
         return "simple-scan", "Escáneres — SANE + Simple Scan (sane, simple-scan)"
 
+    def _transmission_pkg_and_label(self) -> tuple[str, str]:
+        if self.config.desktop_env == "plasma":
+            return "transmission-qt", "Transmission (Qt) — transmission-qt"
+        return "transmission-gtk", "Transmission (GTK) — transmission-gtk"
+
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
 
-        lbl_title = QLabel("<b>Servicios, navegadores, ofimática, mensajería y juegos (instalación Online)</b>")
+        lbl_title = QLabel(
+            "<b>Servicios, navegadores, ofimática, mensajería, multimedia y juegos (instalación Online)</b>"
+        )
         lbl_title.setWordWrap(True)
         layout.addWidget(lbl_title)
 
@@ -83,11 +90,19 @@ class SoftwarePage(QWidget):
         hw_layout = QVBoxLayout(tab_hw)
         grp_hw = QGroupBox("Servicios, periféricos y seguridad")
         grp_hw_l = QVBoxLayout(grp_hw)
-        self.chk_bluetooth = QCheckBox("Bluetooth — Soporte y gestión inalámbrica (bluez, bluez-utils, blueman y applet)")
-        self.chk_printing = QCheckBox("Impresión CUPS — Servidor CUPS, impresora PDF y descubrimiento en red")
-        self.chk_hplip = QCheckBox("Impresoras HP — Controladores y utilidades HP (hplip, python-pyqt5)")
+        self.chk_bluetooth = QCheckBox(
+            "Bluetooth — Soporte y gestión inalámbrica (bluez, bluez-utils, blueman y applet)"
+        )
+        self.chk_printing = QCheckBox(
+            "Impresión CUPS — Servidor CUPS, impresora PDF y descubrimiento en red"
+        )
+        self.chk_hplip = QCheckBox(
+            "Impresoras HP — Controladores y utilidades HP (hplip, python-pyqt5)"
+        )
         self.chk_scanner = QCheckBox("")
-        self.chk_firewall = QCheckBox("Firewall listo para usar — UFW + interfaz gráfica (ufw, gufw y servicio activo)")
+        self.chk_firewall = QCheckBox(
+            "Firewall listo para usar — UFW + interfaz gráfica (ufw, gufw y servicio activo)"
+        )
         grp_hw_l.addWidget(self.chk_bluetooth)
         grp_hw_l.addWidget(self.chk_printing)
         grp_hw_l.addWidget(self.chk_hplip)
@@ -121,8 +136,12 @@ class SoftwarePage(QWidget):
         of_layout = QVBoxLayout(tab_of)
         grp_of = QGroupBox("Suites ofimáticas, PDF y correo")
         grp_of_l = QVBoxLayout(grp_of)
-        self.chk_onlyoffice = QCheckBox("ONLYOFFICE Desktop Editors — onlyoffice-bin (post-instalación / chaotic-aur)")
-        self.chk_libreoffice = QCheckBox("LibreOffice Fresh + español — libreoffice-fresh, libreoffice-fresh-es")
+        self.chk_onlyoffice = QCheckBox(
+            "ONLYOFFICE Desktop Editors — onlyoffice-bin (post-instalación / chaotic-aur)"
+        )
+        self.chk_libreoffice = QCheckBox(
+            "LibreOffice Fresh + español — libreoffice-fresh, libreoffice-fresh-es"
+        )
         self.chk_pdf_viewer = QCheckBox("")
         self.chk_thunderbird = QCheckBox("")
         grp_of_l.addWidget(self.chk_onlyoffice)
@@ -148,7 +167,30 @@ class SoftwarePage(QWidget):
         msg_layout.addStretch()
         self.tabs.addTab(tab_msg, "Mensajería")
 
-        # Pestaña 5: Gamer
+        # Pestaña 5: Multimedia
+        tab_mm = QWidget()
+        mm_layout = QVBoxLayout(tab_mm)
+
+        grp_player = QGroupBox("Reproductores de audio y video")
+        grp_player_l = QVBoxLayout(grp_player)
+        self.chk_vlc = QCheckBox("VLC Media Player — vlc")
+        self.chk_haruna = QCheckBox("Haruna Video Player — haruna")
+        grp_player_l.addWidget(self.chk_vlc)
+        grp_player_l.addWidget(self.chk_haruna)
+
+        grp_torrent = QGroupBox("Clientes BitTorrent")
+        grp_torrent_l = QVBoxLayout(grp_torrent)
+        self.chk_qbittorrent = QCheckBox("qBittorrent — qbittorrent")
+        self.chk_transmission = QCheckBox("")
+        grp_torrent_l.addWidget(self.chk_qbittorrent)
+        grp_torrent_l.addWidget(self.chk_transmission)
+
+        mm_layout.addWidget(grp_player)
+        mm_layout.addWidget(grp_torrent)
+        mm_layout.addStretch()
+        self.tabs.addTab(tab_mm, "Multimedia")
+
+        # Pestaña 6: Gamer
         tab_gm = QWidget()
         gm_layout = QVBoxLayout(tab_gm)
         grp_gm = QGroupBox("Plataformas de videojuegos")
@@ -166,11 +208,13 @@ class SoftwarePage(QWidget):
         _, tb_label = self._thunderbird_pkgs_and_label()
         pdf_pkg, pdf_label = self._pdf_pkg_and_label()
         scan_pkg, scan_label = self._scanner_pkg_and_label()
+        tr_pkg, tr_label = self._transmission_pkg_and_label()
 
         self.chk_firefox.setText(ff_label)
         self.chk_thunderbird.setText(tb_label)
         self.chk_pdf_viewer.setText(pdf_label)
         self.chk_scanner.setText(scan_label)
+        self.chk_transmission.setText(tr_label)
 
         pkgs = set(self.config.extra_packages) | set(self.config.post_packages)
         self.chk_bluetooth.setChecked(bool(self.config.enable_bluetooth))
@@ -187,7 +231,9 @@ class SoftwarePage(QWidget):
 
         self.chk_onlyoffice.setChecked("onlyoffice-bin" in pkgs)
         self.chk_libreoffice.setChecked("libreoffice-fresh" in pkgs)
-        self.chk_pdf_viewer.setChecked(pdf_pkg in pkgs or any(p in pkgs for p in ("okular", "evince")))
+        self.chk_pdf_viewer.setChecked(
+            pdf_pkg in pkgs or any(p in pkgs for p in ("okular", "evince"))
+        )
         self.chk_thunderbird.setChecked("thunderbird" in pkgs)
 
         self.chk_telegram.setChecked("telegram-desktop" in pkgs)
@@ -196,12 +242,20 @@ class SoftwarePage(QWidget):
 
         self.chk_steam.setChecked("steam" in pkgs)
 
+        self.chk_vlc.setChecked("vlc" in pkgs)
+        self.chk_haruna.setChecked("haruna" in pkgs)
+        self.chk_qbittorrent.setChecked("qbittorrent" in pkgs)
+        self.chk_transmission.setChecked(
+            tr_pkg in pkgs or any(p in pkgs for p in ("transmission-qt", "transmission-gtk"))
+        )
+
     def save_and_validate(self) -> bool:
         de = self.config.desktop_env
         ff_pkgs, _ = self._firefox_pkgs_and_label()
         tb_pkgs, _ = self._thunderbird_pkgs_and_label()
         pdf_pkg, _ = self._pdf_pkg_and_label()
         scan_pkg, _ = self._scanner_pkg_and_label()
+        tr_pkg, _ = self._transmission_pkg_and_label()
         en_bt = self.chk_bluetooth.isChecked()
         en_pr = self.chk_printing.isChecked()
         en_fw = self.chk_firewall.isChecked()
@@ -262,6 +316,16 @@ class SoftwarePage(QWidget):
         # Gamer
         if self.chk_steam.isChecked():
             pacstrap_pkgs.append("steam")
+
+        # Multimedia (reproductores y torrents)
+        if self.chk_vlc.isChecked():
+            pacstrap_pkgs.append("vlc")
+        if self.chk_haruna.isChecked():
+            pacstrap_pkgs.append("haruna")
+        if self.chk_qbittorrent.isChecked():
+            pacstrap_pkgs.append("qbittorrent")
+        if self.chk_transmission.isChecked():
+            pacstrap_pkgs.append(tr_pkg)
 
         self.config.enable_bluetooth = en_bt
         self.config.enable_printing = en_pr

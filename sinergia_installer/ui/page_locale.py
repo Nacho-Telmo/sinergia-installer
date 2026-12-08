@@ -41,17 +41,20 @@ FALLBACK_TIMEZONES = [
 
 def load_system_locales() -> list[str]:
     locales: set[str] = set()
-    locale_gen = "/etc/locale.gen"
-    if os.path.isfile(locale_gen):
-        with open(locale_gen, "r", encoding="utf-8", errors="replace") as f:
+    sources = ("/usr/share/i18n/SUPPORTED", "/etc/locale.gen")
+    for src in sources:
+        if not os.path.isfile(src):
+            continue
+        with open(src, "r", encoding="utf-8", errors="replace") as f:
             for raw_line in f:
                 line = raw_line.strip().lstrip("#").strip()
                 if not line:
                     continue
                 parts = line.split()
                 code = parts[0]
-                if ".UTF-8" in code or "UTF-8" in line:
-                    # Normaliza "es_AR.UTF-8" aunque en locale.gen figure "es_AR.UTF-8 UTF-8"
+                if code.endswith(".UTF-8") or (len(parts) > 1 and parts[1].upper() == "UTF-8"):
+                    if "." not in code:
+                        code = f"{code}.UTF-8"
                     locales.add(code)
 
     if not locales:
