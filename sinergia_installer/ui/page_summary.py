@@ -80,7 +80,7 @@ class SummaryPage(QWidget):
             f"<b>Usuario / Hostname:</b> {c.username} ({c.full_name}) en <code>{c.hostname}</code>"
             f"{' · <i>sudo sin contraseña</i>' if c.sudo_nopasswd else ''}"
             + (
-                f"<br><b>Base/Extras Online:</b> "
+                f"<br><b>Kernels Online:</b> {", ".join(getattr(c, "kernels", None) or ["linux"])}<br><b>Base/Extras Online:</b> "
                 f"{', '.join(c.extra_packages) if c.extra_packages else 'Ninguno'}" "<br>"
                 f"<b>Post-instalación (chaotic/repo):</b> "
                 f"{', '.join(c.post_packages) if c.post_packages else 'Ninguno'}" " · "

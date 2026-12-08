@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import (
     QGroupBox,
     QLabel,
     QTabWidget,
+    QMessageBox,
     QVBoxLayout,
     QWidget,
 )
@@ -109,6 +110,18 @@ class SoftwarePage(QWidget):
         grp_hw_l.addWidget(self.chk_scanner)
         grp_hw_l.addWidget(self.chk_firewall)
         hw_layout.addWidget(grp_hw)
+        grp_kernel = QGroupBox("Kernels del sistema (instalación Online)")
+        grp_kernel_l = QVBoxLayout(grp_kernel)
+        self.chk_kernel_std = QCheckBox("Linux estándar — linux, linux-headers (recomendado)")
+        self.chk_kernel_lts = QCheckBox("Linux LTS (soporte extendido / estabilidad) — linux-lts, linux-lts-headers")
+        self.chk_kernel_zen = QCheckBox("Linux Zen (escritorio / baja latencia / juegos) — linux-zen, linux-zen-headers")
+        self.chk_kernel_hardened = QCheckBox("Linux Hardened (seguridad reforzada) — linux-hardened, linux-hardened-headers")
+        grp_kernel_l.addWidget(self.chk_kernel_std)
+        grp_kernel_l.addWidget(self.chk_kernel_lts)
+        grp_kernel_l.addWidget(self.chk_kernel_zen)
+        grp_kernel_l.addWidget(self.chk_kernel_hardened)
+        hw_layout.addWidget(grp_kernel)
+
         hw_layout.addStretch()
         self.tabs.addTab(tab_hw, "Servicios y Hardware")
 
@@ -217,6 +230,11 @@ class SoftwarePage(QWidget):
         self.chk_transmission.setText(tr_label)
 
         pkgs = set(self.config.extra_packages) | set(self.config.post_packages)
+        selected_kernels = set(getattr(self.config, "kernels", None) or ["linux"])
+        self.chk_kernel_std.setChecked("linux" in selected_kernels)
+        self.chk_kernel_lts.setChecked("linux-lts" in selected_kernels)
+        self.chk_kernel_zen.setChecked("linux-zen" in selected_kernels)
+        self.chk_kernel_hardened.setChecked("linux-hardened" in selected_kernels)
         self.chk_bluetooth.setChecked(bool(self.config.enable_bluetooth))
         self.chk_printing.setChecked(bool(self.config.enable_printing))
         self.chk_hplip.setChecked("hplip" in pkgs)
@@ -259,6 +277,24 @@ class SoftwarePage(QWidget):
         en_bt = self.chk_bluetooth.isChecked()
         en_pr = self.chk_printing.isChecked()
         en_fw = self.chk_firewall.isChecked()
+
+        chosen_kernels: list[str] = []
+        if self.chk_kernel_std.isChecked():
+            chosen_kernels.append("linux")
+        if self.chk_kernel_lts.isChecked():
+            chosen_kernels.append("linux-lts")
+        if self.chk_kernel_zen.isChecked():
+            chosen_kernels.append("linux-zen")
+        if self.chk_kernel_hardened.isChecked():
+            chosen_kernels.append("linux-hardened")
+
+        if not chosen_kernels:
+            QMessageBox.warning(
+                self,
+                "Selección de kernel",
+                "Seleccioná al menos un kernel para el sistema (por ejemplo, linux).",
+            )
+            return False
 
         pacstrap_pkgs: list[str] = []
         post_pkgs: list[str] = []
@@ -327,6 +363,7 @@ class SoftwarePage(QWidget):
         if self.chk_transmission.isChecked():
             pacstrap_pkgs.append(tr_pkg)
 
+        self.config.kernels = chosen_kernels
         self.config.enable_bluetooth = en_bt
         self.config.enable_printing = en_pr
         self.config.enable_firewall = en_fw

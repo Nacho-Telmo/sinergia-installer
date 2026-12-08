@@ -261,8 +261,14 @@ class InstallerEngine(QObject):
                 "xfce": "xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet gvfs pavucontrol",
             }
             de_pkgs = de_pkgs_map.get(config.desktop_env, de_pkgs_map["plasma"])
+            selected_kernels = list(dict.fromkeys(getattr(config, "kernels", None) or ["linux"]))
+            kernel_pkgs_list: list[str] = []
+            for k in selected_kernels:
+                kernel_pkgs_list.append(k)
+                kernel_pkgs_list.append(f"{k}-headers")
+            kernel_pkgs = " ".join(dict.fromkeys(kernel_pkgs_list))
             base_pkgs = (
-                "base linux linux-firmware networkmanager grub efibootmgr sudo "
+                f"base {kernel_pkgs} linux-firmware networkmanager grub efibootmgr sudo "
                 "pipewire pipewire-pulse wireplumber os-prober ntfs-3g base-devel "
                 "fastfetch git nano less man-db xdg-user-dirs xdg-utils"
             )
