@@ -671,6 +671,57 @@ EOF_POST_XDG_KSPLASH
 fi
 
 
+
+echo "==> Configurando Oh My Bash (tema powerline)..."
+if [ -d /usr/share/oh-my-bash ]; then
+    mkdir -p /etc/skel
+    if [ ! -f /etc/skel/.bashrc ] || ! grep -q "oh-my-bash.sh" /etc/skel/.bashrc; then
+        cat >| /etc/skel/.bashrc <<'EOF_POST_OMB'
+case $- in
+  *i*) ;;
+    *) return;;
+esac
+
+export OSH='/usr/share/oh-my-bash'
+OSH_THEME="powerline"
+OMB_USE_SUDO=true
+OMB_PROMPT_SHOW_PYTHON_VENV=true
+
+completions=(
+  git
+  composer
+  ssh
+)
+
+aliases=(
+  general
+)
+
+plugins=(
+  git
+  bashmarks
+)
+
+if [ -f "$OSH/oh-my-bash.sh" ]; then
+  source "$OSH/oh-my-bash.sh"
+fi
+
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+EOF_POST_OMB
+        chmod 0644 /etc/skel/.bashrc
+    fi
+    cp -f /etc/skel/.bashrc /root/.bashrc
+    chmod 0644 /root/.bashrc
+    for u_home in /home/*; do
+        [ -d "${u_home}" ] || continue
+        u_owner="$(stat -c '%U:%G' "${u_home}")"
+        cp -f /etc/skel/.bashrc "${u_home}/.bashrc"
+        chown "${u_owner}" "${u_home}/.bashrc" 2>/dev/null || true
+        chmod 0644 "${u_home}/.bashrc" 2>/dev/null || true
+    done
+fi
+
 echo "==> Configurando tema GRUB Sinergia (placa industrial de acero)..."
 configure_sinergia_grub_theme() {
     rm -rf /boot/grub/themes/sinergia

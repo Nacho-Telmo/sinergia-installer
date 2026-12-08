@@ -270,7 +270,7 @@ class InstallerEngine(QObject):
             base_pkgs = (
                 f"base {kernel_pkgs} linux-firmware networkmanager grub efibootmgr sudo "
                 "pipewire pipewire-pulse wireplumber os-prober ntfs-3g base-devel "
-                "fastfetch git nano less man-db xdg-user-dirs xdg-utils"
+                "fastfetch git nano less man-db xdg-user-dirs xdg-utils powerline-fonts"
             )
             prep_online_cmd = (
                 "set -e; "
@@ -301,6 +301,8 @@ class InstallerEngine(QObject):
                 "[ -f /usr/share/pixmaps/sinergia-linux.png ] && cp -f /usr/share/pixmaps/sinergia-linux.png /mnt/usr/share/pixmaps/sinergia-linux.png || true; "
                 "[ -d /usr/share/backgrounds/sinergia ] && cp -a /usr/share/backgrounds/sinergia /mnt/usr/share/backgrounds/ || true; "
                 "[ -d /usr/share/sinergia ] && cp -a /usr/share/sinergia/. /mnt/usr/share/sinergia/ || true; "
+                "[ -d /usr/share/oh-my-bash ] && rm -rf /mnt/usr/share/oh-my-bash && cp -a /usr/share/oh-my-bash /mnt/usr/share/oh-my-bash || true; "
+                "[ -f /etc/skel/.bashrc ] && mkdir -p /mnt/etc/skel && cp -f /etc/skel/.bashrc /mnt/etc/skel/.bashrc || true; "
                 "mkdir -p /mnt/usr/share/sddm/themes /mnt/etc/sddm.conf.d /mnt/usr/share/plasma/look-and-feel; "
                 "[ -d /usr/share/sddm/themes/sinergia-sddm ] && cp -a /usr/share/sddm/themes/sinergia-sddm /mnt/usr/share/sddm/themes/ || true; "
                 "[ -f /etc/sddm.conf.d/10-sinergia-theme.conf ] && cp -f /etc/sddm.conf.d/10-sinergia-theme.conf /mnt/etc/sddm.conf.d/10-sinergia-theme.conf || true; "
