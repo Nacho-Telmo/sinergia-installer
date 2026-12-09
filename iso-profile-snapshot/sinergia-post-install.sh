@@ -101,10 +101,43 @@ case "${DESKTOP_ENV}" in
     gnome)
         systemctl disable sddm.service lightdm.service 2>/dev/null || true
         systemctl enable gdm.service
+        mkdir -p /etc/dconf/profile /etc/dconf/db/gdm.d
+        cat >| /etc/dconf/profile/gdm <<'EOF_GDM_PROFILE'
+user-db:user
+system-db:gdm
+file-db:/usr/share/gdm/greeter-dconf-defaults
+EOF_GDM_PROFILE
+        cat >| /etc/dconf/db/gdm.d/01-sinergia-login <<'EOF_GDM_DB'
+[org/gnome/login-screen]
+logo='/usr/share/pixmaps/sinergia-linux.png'
+disable-user-list=false
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+icon-theme='Vortex-Dark'
+EOF_GDM_DB
+        chmod 0644 /etc/dconf/profile/gdm /etc/dconf/db/gdm.d/01-sinergia-login
+        command -v dconf >/dev/null 2>&1 && dconf update || true
         ;;
     xfce)
         systemctl disable sddm.service gdm.service 2>/dev/null || true
         systemctl enable lightdm.service
+        BG_XFCE="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"
+        [[ -f "$BG_XFCE" ]] || BG_XFCE="/usr/share/backgrounds/sinergia/sinergia1_fhd.jpg"
+        LOGO_XFCE="/usr/share/pixmaps/sinergia-linux.png"
+        [[ -f "$LOGO_XFCE" ]] || LOGO_XFCE="/usr/share/pixmaps/sinergia-installer.png"
+        mkdir -p /etc/lightdm
+        cat >| /etc/lightdm/lightdm-gtk-greeter.conf <<EOF_LIGHTDM_GREETER
+[greeter]
+background=${BG_XFCE}
+default-user-image=${LOGO_XFCE}
+theme-name=Adwaita-dark
+icon-theme-name=Vortex-Dark
+font-name=Sans 10
+indicators=~host;~spacer;~clock;~spacer;~session;~language;~a11y;~power
+position=50%,center 50%,center
+EOF_LIGHTDM_GREETER
+        chmod 0644 /etc/lightdm/lightdm-gtk-greeter.conf
         ;;
     *)
         systemctl disable gdm.service lightdm.service 2>/dev/null || true
