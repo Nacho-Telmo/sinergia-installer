@@ -672,6 +672,12 @@ fi
 
 
 
+
+if command -v flatpak >/dev/null 2>&1; then
+    echo "==> Configurando repositorio Flathub..."
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+fi
+
 echo "==> Configurando Oh My Bash (tema powerline)..."
 if [ -d /usr/share/oh-my-bash ]; then
     mkdir -p /etc/skel

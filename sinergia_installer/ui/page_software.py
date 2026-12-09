@@ -62,6 +62,11 @@ class SoftwarePage(QWidget):
             return "skanpage", "Escáneres — SANE + Skanpage (sane, skanpage)"
         return "simple-scan", "Escáneres — SANE + Simple Scan (sane, simple-scan)"
 
+    def _archive_mgr_and_label(self) -> tuple[str, str]:
+        if self.config.desktop_env == "plasma":
+            return "ark", "Gestor de archivos comprimidos: Ark + p7zip, unrar, unzip (ark)"
+        return "file-roller", "Gestor de archivos comprimidos: File Roller + p7zip, unrar, unzip (file-roller)"
+
     def _transmission_pkg_and_label(self) -> tuple[str, str]:
         if self.config.desktop_env == "plasma":
             return "transmission-qt", "Transmission (Qt) — transmission-qt"
@@ -203,13 +208,110 @@ class SoftwarePage(QWidget):
         mm_layout.addStretch()
         self.tabs.addTab(tab_mm, "Multimedia")
 
-        # Pestaña 6: Gamer
+        # Pestaña 6: Gráficos y edición
+        tab_gfx = QWidget()
+        gfx_layout = QVBoxLayout(tab_gfx)
+        grp_gfx = QGroupBox("Diseño gráfico, ilustración, video y 3D")
+        grp_gfx_l = QVBoxLayout(grp_gfx)
+        self.chk_gimp = QCheckBox("GIMP — Edición fotográfica y de imágenes (gimp)")
+        self.chk_inkscape = QCheckBox("Inkscape — Ilustración y diseño vectorial (inkscape)")
+        self.chk_krita = QCheckBox("Krita — Pintura digital e ilustración (krita)")
+        self.chk_obs = QCheckBox("OBS Studio — Grabación y streaming (obs-studio)")
+        self.chk_kdenlive = QCheckBox("Kdenlive — Edición de video (kdenlive)")
+        self.chk_blender = QCheckBox("Blender — Modelado 3D y animación (blender)")
+        for w in (
+            self.chk_gimp,
+            self.chk_inkscape,
+            self.chk_krita,
+            self.chk_obs,
+            self.chk_kdenlive,
+            self.chk_blender,
+        ):
+            grp_gfx_l.addWidget(w)
+        gfx_layout.addWidget(grp_gfx)
+        gfx_layout.addStretch()
+        self.tabs.addTab(tab_gfx, "Gráficos y edición")
+
+        # Pestaña 7: Utilidades y Respaldo
+        tab_util = QWidget()
+        util_layout = QVBoxLayout(tab_util)
+
+        grp_sys = QGroupBox("Respaldo, discos y limpieza del sistema")
+        grp_sys_l = QVBoxLayout(grp_sys)
+        self.chk_bleachbit = QCheckBox("BleachBit — Limpieza de archivos temporales y caché (bleachbit)")
+        self.chk_gparted = QCheckBox("GParted — Editor gráfico de particiones (gparted)")
+        self.chk_gnome_disks = QCheckBox("Discos (GNOME Disks) — Gestión y diagnóstico de unidades (gnome-disk-utility)")
+        self.chk_flatpak = QCheckBox("Flatpak + Flathub — Soporte de aplicaciones Flatpak sin Discover (flatpak)")
+        for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak):
+            grp_sys_l.addWidget(w)
+
+        grp_daily = QGroupBox("Contraseñas y lectura")
+        grp_daily_l = QVBoxLayout(grp_daily)
+        self.chk_keepassxc = QCheckBox("KeePassXC — Gestor de contraseñas local y cifrado (keepassxc)")
+        self.chk_bitwarden = QCheckBox("Bitwarden — Gestor de contraseñas (bitwarden)")
+        self.chk_calibre = QCheckBox("Calibre — Biblioteca y lector de libros electrónicos y cómics (calibre)")
+        for w in (self.chk_keepassxc, self.chk_bitwarden, self.chk_calibre):
+            grp_daily_l.addWidget(w)
+
+        util_layout.addWidget(grp_sys)
+        util_layout.addWidget(grp_daily)
+        util_layout.addStretch()
+        self.tabs.addTab(tab_util, "Utilidades y Respaldo")
+
+        # Pestaña 8: Productividad y Acceso
+        tab_prod = QWidget()
+        prod_layout = QVBoxLayout(tab_prod)
+
+        grp_notes = QGroupBox("Toma de notas y compresión")
+        grp_notes_l = QVBoxLayout(grp_notes)
+        self.chk_obsidian = QCheckBox("Obsidian — Notas y base de conocimiento en Markdown (obsidian)")
+        self.chk_joplin = QCheckBox("Joplin Desktop — Notas open source (joplin-desktop, post-instalación / chaotic-aur)")
+        self.chk_archive = QCheckBox("")
+        for w in (self.chk_obsidian, self.chk_joplin, self.chk_archive):
+            grp_notes_l.addWidget(w)
+
+        grp_fonts_rem = QGroupBox("Fuentes para documentos de Office y acceso remoto")
+        grp_fonts_rem_l = QVBoxLayout(grp_fonts_rem)
+        self.chk_office_fonts = QCheckBox(
+            "Fuentes base de compatibilidad Office — ttf-liberation, noto-fonts-emoji (repositorio extra)"
+        )
+        self.chk_win_fonts = QCheckBox(
+            "Fuentes de compatibilidad Windows — ttf-ms-win11-auto (post-instalación / chaotic-aur)"
+        )
+        self.chk_rustdesk = QCheckBox(
+            "RustDesk — Escritorio remoto open source (rustdesk-bin, post-instalación / chaotic-aur)"
+        )
+        self.chk_remmina = QCheckBox(
+            "Remmina — Cliente RDP / VNC / SSH (remmina, freerdp en repositorio extra)"
+        )
+        for w in (self.chk_office_fonts, self.chk_win_fonts, self.chk_rustdesk, self.chk_remmina):
+            grp_fonts_rem_l.addWidget(w)
+
+        prod_layout.addWidget(grp_notes)
+        prod_layout.addWidget(grp_fonts_rem)
+        prod_layout.addStretch()
+        self.tabs.addTab(tab_prod, "Productividad y Acceso")
+
+        # Pestaña 9: Gamer
         tab_gm = QWidget()
         gm_layout = QVBoxLayout(tab_gm)
-        grp_gm = QGroupBox("Plataformas de videojuegos")
+        grp_gm = QGroupBox("Plataformas, compatibilidad y rendimiento en juegos")
         grp_gm_l = QVBoxLayout(grp_gm)
         self.chk_steam = QCheckBox("Steam — steam (repositorio multilib)")
-        grp_gm_l.addWidget(self.chk_steam)
+        self.chk_lutris = QCheckBox("Lutris — lutris (repositorio extra)")
+        self.chk_heroic = QCheckBox("Heroic Games Launcher — heroic-games-launcher-bin (post-instalación / chaotic-aur)")
+        self.chk_wine = QCheckBox("Wine Staging + Winetricks — wine-staging, winetricks (repositorio extra)")
+        self.chk_gamemode = QCheckBox("GameMode — gamemode, lib32-gamemode (extra y multilib)")
+        self.chk_mangohud = QCheckBox("MangoHud — mangohud (repositorio extra)")
+        for w in (
+            self.chk_steam,
+            self.chk_lutris,
+            self.chk_heroic,
+            self.chk_wine,
+            self.chk_gamemode,
+            self.chk_mangohud,
+        ):
+            grp_gm_l.addWidget(w)
         gm_layout.addWidget(grp_gm)
         gm_layout.addStretch()
         self.tabs.addTab(tab_gm, "Gamer")
@@ -222,6 +324,9 @@ class SoftwarePage(QWidget):
         pdf_pkg, pdf_label = self._pdf_pkg_and_label()
         scan_pkg, scan_label = self._scanner_pkg_and_label()
         tr_pkg, tr_label = self._transmission_pkg_and_label()
+        arch_pkg, arch_label = self._archive_mgr_and_label()
+        self.chk_archive.setText(arch_label)
+
 
         self.chk_firefox.setText(ff_label)
         self.chk_thunderbird.setText(tb_label)
@@ -258,7 +363,19 @@ class SoftwarePage(QWidget):
         self.chk_discord.setChecked("discord" in pkgs)
         self.chk_zapzap.setChecked("zapzap" in pkgs)
 
+        self.chk_gimp.setChecked("gimp" in pkgs)
+        self.chk_inkscape.setChecked("inkscape" in pkgs)
+        self.chk_krita.setChecked("krita" in pkgs)
+        self.chk_obs.setChecked("obs-studio" in pkgs)
+        self.chk_kdenlive.setChecked("kdenlive" in pkgs)
+        self.chk_blender.setChecked("blender" in pkgs)
+
         self.chk_steam.setChecked("steam" in pkgs)
+        self.chk_lutris.setChecked("lutris" in pkgs)
+        self.chk_heroic.setChecked("heroic-games-launcher-bin" in pkgs)
+        self.chk_wine.setChecked("wine-staging" in pkgs or "winetricks" in pkgs)
+        self.chk_gamemode.setChecked("gamemode" in pkgs or "lib32-gamemode" in pkgs)
+        self.chk_mangohud.setChecked("mangohud" in pkgs)
 
         self.chk_vlc.setChecked("vlc" in pkgs)
         self.chk_haruna.setChecked("haruna" in pkgs)
@@ -266,6 +383,24 @@ class SoftwarePage(QWidget):
         self.chk_transmission.setChecked(
             tr_pkg in pkgs or any(p in pkgs for p in ("transmission-qt", "transmission-gtk"))
         )
+        self.chk_bleachbit.setChecked("bleachbit" in pkgs)
+        self.chk_gparted.setChecked("gparted" in pkgs)
+        self.chk_gnome_disks.setChecked("gnome-disk-utility" in pkgs)
+        self.chk_flatpak.setChecked("flatpak" in pkgs)
+        self.chk_keepassxc.setChecked("keepassxc" in pkgs)
+        self.chk_bitwarden.setChecked("bitwarden" in pkgs)
+        self.chk_calibre.setChecked("calibre" in pkgs)
+
+        self.chk_obsidian.setChecked("obsidian" in pkgs)
+        self.chk_joplin.setChecked("joplin-desktop" in pkgs)
+        self.chk_archive.setChecked(
+            arch_pkg in pkgs
+            or any(p in pkgs for p in ("ark", "file-roller", "p7zip", "unrar", "unzip"))
+        )
+        self.chk_office_fonts.setChecked("ttf-liberation" in pkgs or "noto-fonts-emoji" in pkgs)
+        self.chk_win_fonts.setChecked("ttf-ms-win11-auto" in pkgs)
+        self.chk_rustdesk.setChecked("rustdesk-bin" in pkgs)
+        self.chk_remmina.setChecked("remmina" in pkgs or "freerdp" in pkgs)
 
     def save_and_validate(self) -> bool:
         de = self.config.desktop_env
@@ -274,6 +409,7 @@ class SoftwarePage(QWidget):
         pdf_pkg, _ = self._pdf_pkg_and_label()
         scan_pkg, _ = self._scanner_pkg_and_label()
         tr_pkg, _ = self._transmission_pkg_and_label()
+        arch_pkg, _ = self._archive_mgr_and_label()
         en_bt = self.chk_bluetooth.isChecked()
         en_pr = self.chk_printing.isChecked()
         en_fw = self.chk_firewall.isChecked()
@@ -349,9 +485,33 @@ class SoftwarePage(QWidget):
         if self.chk_zapzap.isChecked():
             post_pkgs.append("zapzap")
 
+        # Gráficos y edición
+        if self.chk_gimp.isChecked():
+            pacstrap_pkgs.append("gimp")
+        if self.chk_inkscape.isChecked():
+            pacstrap_pkgs.append("inkscape")
+        if self.chk_krita.isChecked():
+            pacstrap_pkgs.append("krita")
+        if self.chk_obs.isChecked():
+            pacstrap_pkgs.append("obs-studio")
+        if self.chk_kdenlive.isChecked():
+            pacstrap_pkgs.append("kdenlive")
+        if self.chk_blender.isChecked():
+            pacstrap_pkgs.append("blender")
+
         # Gamer
         if self.chk_steam.isChecked():
             pacstrap_pkgs.append("steam")
+        if self.chk_lutris.isChecked():
+            pacstrap_pkgs.append("lutris")
+        if self.chk_heroic.isChecked():
+            post_pkgs.append("heroic-games-launcher-bin")
+        if self.chk_wine.isChecked():
+            pacstrap_pkgs.extend(["wine-staging", "winetricks"])
+        if self.chk_gamemode.isChecked():
+            pacstrap_pkgs.extend(["gamemode", "lib32-gamemode"])
+        if self.chk_mangohud.isChecked():
+            pacstrap_pkgs.append("mangohud")
 
         # Multimedia (reproductores y torrents)
         if self.chk_vlc.isChecked():
@@ -362,6 +522,38 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("qbittorrent")
         if self.chk_transmission.isChecked():
             pacstrap_pkgs.append(tr_pkg)
+
+        # Utilidades y respaldo
+        if self.chk_bleachbit.isChecked():
+            pacstrap_pkgs.append("bleachbit")
+        if self.chk_gparted.isChecked():
+            pacstrap_pkgs.append("gparted")
+        if self.chk_gnome_disks.isChecked():
+            pacstrap_pkgs.append("gnome-disk-utility")
+        if self.chk_flatpak.isChecked():
+            pacstrap_pkgs.append("flatpak")
+        if self.chk_keepassxc.isChecked():
+            pacstrap_pkgs.append("keepassxc")
+        if self.chk_bitwarden.isChecked():
+            pacstrap_pkgs.append("bitwarden")
+        if self.chk_calibre.isChecked():
+            pacstrap_pkgs.append("calibre")
+
+        # Productividad y acceso
+        if self.chk_obsidian.isChecked():
+            pacstrap_pkgs.append("obsidian")
+        if self.chk_joplin.isChecked():
+            post_pkgs.append("joplin-desktop")
+        if self.chk_archive.isChecked():
+            pacstrap_pkgs.extend([arch_pkg, "p7zip", "unrar", "unzip"])
+        if self.chk_office_fonts.isChecked():
+            pacstrap_pkgs.extend(["ttf-liberation", "noto-fonts-emoji"])
+        if self.chk_win_fonts.isChecked():
+            post_pkgs.append("ttf-ms-win11-auto")
+        if self.chk_rustdesk.isChecked():
+            post_pkgs.append("rustdesk-bin")
+        if self.chk_remmina.isChecked():
+            pacstrap_pkgs.extend(["remmina", "freerdp"])
 
         self.config.kernels = chosen_kernels
         self.config.enable_bluetooth = en_bt
