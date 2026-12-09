@@ -371,7 +371,45 @@ if [[ "${DESKTOP_ENV}" == "xfce" ]]; then
 EOF_XFCE_XSETTINGS
 
     cat >| /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/keyboard-layout.xml <<EOF_XFCE_KB
-    cat >| /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'EOF_XFCE_DESKTOP'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="keyboard-layout" version="1.0">
+  <property name="Default" type="empty">
+    <property name="XkbDisable" type="bool" value="false"/>
+    <property name="XkbLayout" type="string" value="${XKB_LAYOUT}"/>
+    <property name="XkbVariant" type="string" value="${XKB_VARIANT}"/>
+  </property>
+</channel>
+EOF_XFCE_KB
+
+    drm_monitors_xml=""
+    seen_monitors=""
+    set +u
+    shopt -s nullglob
+    for status_file in /sys/class/drm/card*-*/status; do
+        [[ -n "${status_file:-}" && -r "${status_file:-}" ]] || continue
+        state="$(cat "${status_file}" 2>/dev/null || true)"
+        [[ "${state:-}" == "connected" ]] || continue
+        conn="$(basename "${status_file%/*}" | sed -E 's/^card[0-9]+-//')"
+        [[ -n "${conn:-}" ]] || continue
+        for mname in "monitor${conn}" "monitor-${conn}" "${conn}"; do
+            case " ${seen_monitors:-} " in
+                *" ${mname} "*) continue ;;
+            esac
+            seen_monitors="${seen_monitors} ${mname}"
+            drm_monitors_xml="${drm_monitors_xml}      <property name=\"${mname}\" type=\"empty\">
+        <property name=\"workspace0\" type=\"empty\">
+          <property name=\"color-style\" type=\"int\" value=\"0\"/>
+          <property name=\"image-style\" type=\"int\" value=\"5\"/>
+          <property name=\"last-image\" type=\"string\" value=\"/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg\"/>
+        </property>
+      </property>
+"
+        done
+    done
+    shopt -u nullglob
+    set -u
+
+    cat >| /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<EOF_XFCE_DESKTOP
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-desktop" version="1.0">
   <property name="backdrop" type="empty">
@@ -397,19 +435,10 @@ EOF_XFCE_XSETTINGS
           <property name="last-image" type="string" value="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"/>
         </property>
       </property>
-    </property>
+${drm_monitors_xml}    </property>
   </property>
 </channel>
 EOF_XFCE_DESKTOP
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="keyboard-layout" version="1.0">
-  <property name="Default" type="empty">
-    <property name="XkbDisable" type="bool" value="false"/>
-    <property name="XkbLayout" type="string" value="${XKB_LAYOUT}"/>
-    <property name="XkbVariant" type="string" value="${XKB_VARIANT}"/>
-  </property>
-</channel>
-EOF_XFCE_KB
 
     cat >| /etc/skel/.config/xfce4/panel/whiskermenu-1.rc <<'EOF_XFCE_WHISKER'
 button-icon=/usr/share/pixmaps/sinergia-linux.png
@@ -549,6 +578,18 @@ target_bases=(
     "/backdrop/screen0/monitorVirtual-1/workspace0"
     "/backdrop/screen0/monitorVirtual1/workspace0"
 )
+
+shopt -s nullglob
+    for status_file in /sys/class/drm/card*-*/status; do
+    [[ -n "${status_file:-}" && -r "${status_file:-}" ]] || continue
+    [[ "$(cat "$status_file" 2>/dev/null)" == "connected" ]] || continue
+    conn="$(basename "$(dirname "$status_file")" | sed -E 's/^card[0-9]+-//')"
+    target_bases+=(
+        "/backdrop/screen0/monitor${conn}/workspace0"
+        "/backdrop/screen0/monitor-${conn}/workspace0"
+        "/backdrop/screen0/${conn}/workspace0"
+    )
+done
 
 for base in "${target_bases[@]}"; do
     xfconf-query -c xfce4-desktop -p "${base}/last-image" -s "$BG" --create -t string 2>/dev/null || true
