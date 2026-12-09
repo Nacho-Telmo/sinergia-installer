@@ -245,7 +245,7 @@ if [[ -n "${POST_EXTRA_PKGS:-}" ]]; then
         done
     fi
 fi
-for pkg in discover plasma-bigscreen plasma-welcome; do
+for pkg in discover plasma-bigscreen plasma-welcome gnome-software gnome-tour gnome-console epiphany; do
   if pacman -Qi "$pkg" >/dev/null 2>&1; then
     echo "==> Eliminando paquete no deseado: $pkg"
     pacman -Rns --noconfirm "$pkg" || pacman -Rdd --noconfirm "$pkg" || true
@@ -300,6 +300,297 @@ if [[ -n "${XKB_VARIANT}" ]]; then
     printf '        Option "XkbVariant" "%s"\n' "${XKB_VARIANT}" >> /etc/X11/xorg.conf.d/00-keyboard.conf
 fi
 printf 'EndSection\n' >> /etc/X11/xorg.conf.d/00-keyboard.conf
+
+if [[ "${DESKTOP_ENV}" == "gnome" ]]; then
+    echo "==> Configurando identidad visual, wallpaper y teclado de Sinergia en GNOME..."
+    mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+    cat >| /etc/dconf/profile/user <<'EOF_GNOME_USER_PROFILE'
+user-db:user
+system-db:local
+EOF_GNOME_USER_PROFILE
+
+    if [[ -n "${XKB_VARIANT}" ]]; then
+        GNOME_XKB_SOURCE="[('xkb', '${XKB_LAYOUT}+${XKB_VARIANT}')]"
+    else
+        GNOME_XKB_SOURCE="[('xkb', '${XKB_LAYOUT}')]"
+    fi
+
+    cat >| /etc/dconf/db/local.d/01-sinergia-desktop <<EOF_GNOME_LOCAL_DB
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg'
+picture-options='zoom'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg'
+picture-options='zoom'
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+icon-theme='Vortex-Dark'
+
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+
+[org/gnome/desktop/input-sources]
+sources=${GNOME_XKB_SOURCE}
+
+[org/gnome/shell]
+welcome-dialog-last-shown-version='99.0'
+EOF_GNOME_LOCAL_DB
+    chmod 0644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-sinergia-desktop
+    command -v dconf >/dev/null 2>&1 && dconf update || true
+
+    mkdir -p /etc/skel/.config
+    printf 'yes
+' >| /etc/skel/.config/gnome-initial-setup-done
+    chmod 0644 /etc/skel/.config/gnome-initial-setup-done
+    for user_home in /home/*; do
+        [[ -d "${user_home}" ]] || continue
+        owner="$(stat -c '%u:%g' "${user_home}" 2>/dev/null || true)"
+        mkdir -p "${user_home}/.config"
+        printf 'yes
+' >| "${user_home}/.config/gnome-initial-setup-done"
+        [[ -n "${owner}" ]] && chown -R "${owner}" "${user_home}/.config"
+    done
+fi
+
+if [[ "${DESKTOP_ENV}" == "xfce" ]]; then
+    echo "==> Configurando identidad visual, panel, wallpaper y teclado de Sinergia en Xfce..."
+    mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+             /etc/skel/.config/xfce4/panel
+
+    cat >| /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'EOF_XFCE_XSETTINGS'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="Adwaita-dark"/>
+    <property name="IconThemeName" type="string" value="Vortex-Dark"/>
+  </property>
+</channel>
+EOF_XFCE_XSETTINGS
+
+    cat >| /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/keyboard-layout.xml <<EOF_XFCE_KB
+    cat >| /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'EOF_XFCE_DESKTOP'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"/>
+        </property>
+      </property>
+      <property name="monitorVirtual-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"/>
+        </property>
+      </property>
+      <property name="monitorVirtual1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"/>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>
+EOF_XFCE_DESKTOP
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="keyboard-layout" version="1.0">
+  <property name="Default" type="empty">
+    <property name="XkbDisable" type="bool" value="false"/>
+    <property name="XkbLayout" type="string" value="${XKB_LAYOUT}"/>
+    <property name="XkbVariant" type="string" value="${XKB_VARIANT}"/>
+  </property>
+</channel>
+EOF_XFCE_KB
+
+    cat >| /etc/skel/.config/xfce4/panel/whiskermenu-1.rc <<'EOF_XFCE_WHISKER'
+button-icon=/usr/share/pixmaps/sinergia-linux.png
+button-single-row=false
+show-button-title=false
+show-button-icon=true
+launcher-show-name=true
+launcher-show-description=true
+launcher-show-tooltip=true
+item-icon-size=2
+category-icon-size=1
+hover-switch-category=false
+display-recent=true
+recent-items-max=10
+favorites-in-recent=true
+menu-width=460
+menu-height=520
+menu-opacity=95
+EOF_XFCE_WHISKER
+
+    python3 - <<'PY_XFCE_PANEL'
+from pathlib import Path
+import shutil
+
+apps_dir = Path("/usr/share/applications")
+panel_dir = Path("/etc/skel/.config/xfce4/panel")
+xml_path = Path("/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml")
+plugin_dirs = [Path("/usr/lib/xfce4/panel/plugins"), Path("/usr/share/xfce4/panel/plugins")]
+
+def has_plugin(name: str) -> bool:
+    for d in plugin_dirs:
+        if not d.is_dir():
+            continue
+        if (d / f"{name}.desktop").is_file() or (d / f"lib{name}.so").is_file():
+            return True
+    return False
+
+menu_plugin = "whiskermenu" if has_plugin("whiskermenu") else "applicationsmenu"
+plugins_xml = [f'    <property name="plugin-1" type="string" value="{menu_plugin}"/>']
+plugin_ids = [1]
+next_id = 2
+
+candidate_groups = [
+    ["xfce-settings-manager.desktop", "xfce4-settings-manager.desktop"],
+    ["thunar.desktop", "org.xfce.thunar.desktop"],
+    ["xfce4-terminal.desktop", "org.xfce.terminal.desktop"],
+    ["firefox.desktop", "chromium.desktop", "librewolf.desktop", "zen.desktop", "brave-browser.desktop"],
+]
+
+for group in candidate_groups:
+    for desk in group:
+        src = apps_dir / desk
+        if src.is_file():
+            ldir = panel_dir / f"launcher-{next_id}"
+            ldir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, ldir / desk)
+            plugins_xml.append(
+                f'    <property name="plugin-{next_id}" type="string" value="launcher">\n'
+                f'      <property name="items" type="array">\n'
+                f'        <value type="string" value="{desk}"/>\n'
+                f'      </property>\n'
+                f'    </property>'
+            )
+            plugin_ids.append(next_id)
+            next_id += 1
+            break
+
+tail_plugins = [
+    ('tasklist', '<property name="grouping" type="uint" value="1"/>\n      <property name="show-labels" type="bool" value="true"/>'),
+    ('separator', '<property name="expand" type="bool" value="true"/>\n      <property name="style" type="uint" value="0"/>'),
+    ('systray', '<property name="square-icons" type="bool" value="true"/>'),
+]
+if has_plugin("pulseaudio"):
+    tail_plugins.append(('pulseaudio', '<property name="enable-keyboard-shortcuts" type="bool" value="true"/>'))
+if has_plugin("power-manager-plugin"):
+    tail_plugins.append(('power-manager-plugin', ''))
+tail_plugins.extend([
+    ('clock', ''),
+    ('actions', ''),
+])
+
+for ptype, body in tail_plugins:
+    if not has_plugin(ptype):
+        continue
+    if body:
+        plugins_xml.append(
+            f'    <property name="plugin-{next_id}" type="string" value="{ptype}">\n'
+            f'      {body}\n'
+            f'    </property>'
+        )
+    else:
+        plugins_xml.append(f'    <property name="plugin-{next_id}" type="string" value="{ptype}"/>')
+    plugin_ids.append(next_id)
+    next_id += 1
+
+ids_xml = "\n".join(f'        <value type="int" value="{i}"/>' for i in plugin_ids)
+xml_content = f"""<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="dark-mode" type="bool" value="true"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="20"/>
+      <property name="size" type="uint" value="32"/>
+      <property name="plugin-ids" type="array">
+{ids_xml}
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+{chr(10).join(plugins_xml)}
+  </property>
+</channel>
+"""
+xml_path.write_text(xml_content, encoding="utf-8")
+PY_XFCE_PANEL
+
+    cat >| /usr/local/bin/sinergia-xfce-apply-theme <<'EOF_XFCE_SCRIPT'
+#!/usr/bin/env bash
+BG="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"
+[[ -f "$BG" ]] || exit 0
+
+xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita-dark" --create -t string 2>/dev/null || true
+xfconf-query -c xsettings -p /Net/IconThemeName -s "Vortex-Dark" --create -t string 2>/dev/null || true
+
+for _ in $(seq 1 10); do
+    xfconf-query -c xfce4-desktop -l >/dev/null 2>&1 && break
+    sleep 1
+done
+
+target_bases=(
+    "/backdrop/screen0/monitor0/workspace0"
+    "/backdrop/screen0/monitorVirtual-1/workspace0"
+    "/backdrop/screen0/monitorVirtual1/workspace0"
+)
+
+for base in "${target_bases[@]}"; do
+    xfconf-query -c xfce4-desktop -p "${base}/last-image" -s "$BG" --create -t string 2>/dev/null || true
+    xfconf-query -c xfce4-desktop -p "${base}/image-style" -s 5 --create -t int 2>/dev/null || true
+done
+
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/backdrop/.*/last-image$' || true); do
+    xfconf-query -c xfce4-desktop -p "$prop" -s "$BG" --create -t string 2>/dev/null || true
+    style_prop="${prop%/last-image}/image-style"
+    xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 --create -t int 2>/dev/null || true
+done
+
+xfdesktop --reload 2>/dev/null || true
+
+mkdir -p "${HOME}/.config/autostart"
+cat >| "${HOME}/.config/autostart/sinergia-xfce-theme.desktop" <<'EOF_HIDE'
+[Desktop Entry]
+Hidden=true
+EOF_HIDE
+EOF_XFCE_SCRIPT
+    chmod 0755 /usr/local/bin/sinergia-xfce-apply-theme
+
+    mkdir -p /etc/xdg/autostart
+    cat >| /etc/xdg/autostart/sinergia-xfce-theme.desktop <<'EOF_XFCE_AUTO'
+[Desktop Entry]
+Type=Application
+Name=Sinergia Xfce Theme Setup
+Exec=/usr/local/bin/sinergia-xfce-apply-theme
+OnlyShowIn=XFCE;
+Terminal=false
+EOF_XFCE_AUTO
+    chmod 0644 /etc/xdg/autostart/sinergia-xfce-theme.desktop
+
+    for user_home in /home/*; do
+        [[ -d "${user_home}" ]] || continue
+        owner="$(stat -c '%u:%g' "${user_home}" 2>/dev/null || true)"
+        rm -rf "${user_home}/.config/xfce4"
+        mkdir -p "${user_home}/.config/xfce4"
+        cp -rf /etc/skel/.config/xfce4/. "${user_home}/.config/xfce4/"
+        [[ -n "${owner}" ]] && chown -R "${owner}" "${user_home}/.config"
+    done
+fi
 
 if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
     mkdir -p /etc/skel/.config
@@ -536,6 +827,14 @@ echo "==> Verificando paquete de iconos vortex-dark-icons y modo oscuro..."
 if ! pacman -Qi vortex-dark-icons >/dev/null 2>&1; then
   pacman -Sy --noconfirm vortex-dark-icons || true
 fi
+if [[ -f /usr/share/icons/Vortex-Dark/index.theme ]]; then
+  if grep -q '^Inherits=' /usr/share/icons/Vortex-Dark/index.theme; then
+    sed -i 's/^Inherits=.*/Inherits=Adwaita,hicolor/' /usr/share/icons/Vortex-Dark/index.theme
+  else
+    sed -i '/^\[Icon Theme\]/a Inherits=Adwaita,hicolor' /usr/share/icons/Vortex-Dark/index.theme
+  fi
+  command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/Vortex-Dark || true
+fi
 
 install -d -m 0755 /etc/xdg /etc/xdg/gtk-3.0 /etc/xdg/gtk-4.0
 cat >| /etc/xdg/kdeglobals <<'EOF_KDEGLOBALS'
@@ -576,21 +875,18 @@ if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
 fi
 
 
-if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
-    echo "==> Configurando autostart de sinergia-welcome..."
-    mkdir -p /etc/xdg/autostart
-    cat >| /etc/xdg/autostart/sinergia-welcome.desktop <<'EOF_WELCOME_POST'
-    [Desktop Entry]
-    Type=Application
-    Name=Sinergia Welcome
-    Comment=Pantalla de bienvenida de Sinergia Linux
-    Exec=/usr/bin/sinergia-welcome
-    Terminal=false
-    OnlyShowIn=KDE;
-    X-KDE-autostart-phase=2
+echo "==> Configurando autostart de sinergia-welcome..."
+mkdir -p /etc/xdg/autostart
+cat >| /etc/xdg/autostart/sinergia-welcome.desktop <<'EOF_WELCOME_POST'
+[Desktop Entry]
+Type=Application
+Name=Sinergia Welcome
+Comment=Pantalla de bienvenida de Sinergia Linux
+Exec=/usr/bin/sinergia-welcome
+Terminal=false
+X-KDE-autostart-phase=2
 EOF_WELCOME_POST
-    chmod 0644 /etc/xdg/autostart/sinergia-welcome.desktop
-fi
+chmod 0644 /etc/xdg/autostart/sinergia-welcome.desktop
 
 if [[ "${DESKTOP_ENV}" == "plasma" ]]; then
     echo "==> Aplicando icono de Kickoff y lanzadores de barra con kwriteconfig6 en usuarios..."
