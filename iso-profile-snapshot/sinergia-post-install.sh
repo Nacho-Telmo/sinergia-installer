@@ -337,6 +337,16 @@ sources=${GNOME_XKB_SOURCE}
 
 [org/gnome/shell]
 welcome-dialog-last-shown-version='99.0'
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'firefox.desktop']
+
+[org/gnome/terminal/legacy/profiles:]
+default='b1dcc9dd-5262-4d8d-a863-c897e6d979b9'
+list=['b1dcc9dd-5262-4d8d-a863-c897e6d979b9']
+
+[org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9]
+visible-name='Sinergia'
+use-transparent-background=true
+background-transparency-percent=12
 EOF_GNOME_LOCAL_DB
     chmod 0644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-sinergia-desktop
     command -v dconf >/dev/null 2>&1 && dconf update || true
@@ -1220,7 +1230,7 @@ EOF_GNOME_EXT
 [Desktop Entry]
 Type=Application
 Name=Sinergia Enable GNOME Extensions
-Exec=/bin/bash -c 'gsettings set org.gnome.shell disable-user-extensions false; for ext in dash-to-dock@micxgx.gmail.com compiz-alike-magic-lamp-effect@hermes83.github.com compiz-windows-effect@hermes83.github.com arcmenu@arcmenu.com monitor@astraext.github.io burn-my-windows@schneegans.github.com CoverflowAltTab@palatis.blogspot.com desktop-cube@schneegans.github.com tiling-assistant@leleat-on-github; do gnome-extensions enable "$ext" 2>/dev/null || true; done; mkdir -p "$HOME/.config/autostart"; printf "Hidden=true\n" >> "$HOME/.config/autostart/sinergia-enable-extensions.desktop"'
+Exec=/bin/bash -c 'gsettings set org.gnome.shell disable-user-extensions false; for ext in dash-to-dock@micxgx.gmail.com compiz-alike-magic-lamp-effect@hermes83.github.com compiz-windows-effect@hermes83.github.com arcmenu@arcmenu.com monitor@astraext.github.io burn-my-windows@schneegans.github.com CoverflowAltTab@palatis.blogspot.com desktop-cube@schneegans.github.com tiling-assistant@leleat-on-github; do gnome-extensions enable "$ext" 2>/dev/null || true; done; favs=""; for app in org.gnome.Nautilus.desktop org.gnome.Terminal.desktop firefox.desktop chromium.desktop; do if [ -f "/usr/share/applications/$app" ] || [ -f "/usr/local/share/applications/$app" ]; then favs="${favs:+$favs, }\x27$app\x27"; fi; done; [ -n "$favs" ] && gsettings set org.gnome.shell favorite-apps "[$favs]" 2>/dev/null || true; tid=$(gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null | tr -d "\x27"); [ -z "$tid" ] && tid="b1dcc9dd-5262-4d8d-a863-c897e6d979b9"; dconf write "/org/gnome/terminal/legacy/profiles:/:$tid/use-transparent-background" true 2>/dev/null || true; dconf write "/org/gnome/terminal/legacy/profiles:/:$tid/background-transparency-percent" 12 2>/dev/null || true; mkdir -p "$HOME/.config/autostart"; printf "Hidden=true\n" >> "$HOME/.config/autostart/sinergia-enable-extensions.desktop"'
 OnlyShowIn=GNOME;
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
