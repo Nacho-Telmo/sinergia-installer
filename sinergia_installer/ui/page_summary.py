@@ -66,12 +66,27 @@ class SummaryPage(QWidget):
             list_html = "<ul>" + "".join(parts_html) + "</ul>" if parts_html else "Sin asignaciones<br>"
             disk_lines = f"<b>Esquema:</b> Manual{list_html}"
 
+        de_names = {"plasma": "KDE Plasma", "gnome": "GNOME", "xfce": "Xfce"}
+        mode_txt = (
+            f"Online ({de_names.get(c.desktop_env, c.desktop_env)})"
+            if c.install_mode == "online"
+            else "Offline (plasma-desktop)"
+        )
         self.lbl_summary.setText(
+            f"<b>Tipo de instalación:</b> {mode_txt}<br>"
             f"<b>Modo arranque:</b> {'UEFI' if p.is_uefi else 'BIOS / Legacy'}<br>"
             f"{disk_lines}"
             f"<b>Idioma / Teclado / Zona:</b> {c.locale} · {c.keymap} · {c.timezone}<br>"
             f"<b>Usuario / Hostname:</b> {c.username} ({c.full_name}) en <code>{c.hostname}</code>"
             f"{' · <i>sudo sin contraseña</i>' if c.sudo_nopasswd else ''}"
+            + (
+                f"<br><b>Kernels Online:</b> {", ".join(getattr(c, "kernels", None) or ["linux"])}<br><b>Base/Extras Online:</b> "
+                f"{', '.join(c.extra_packages) if c.extra_packages else 'Ninguno'}" "<br>"
+                f"<b>Post-instalación (chaotic/repo):</b> "
+                f"{', '.join(c.post_packages) if c.post_packages else 'Ninguno'}" " · "
+                f"BT={'Sí' if c.enable_bluetooth else 'No'}, Impresión={'Sí' if c.enable_printing else 'No'}, Firewall={'Sí' if c.enable_firewall else 'No'}"
+                if c.install_mode == "online" else ""
+            )
         )
 
         steps = self.engine.build_plan(c)

@@ -9,10 +9,12 @@ from PyQt6.QtWidgets import (
 from sinergia_installer.core.installer_engine import InstallerEngine
 from sinergia_installer.models.install_config import InstallConfig
 from sinergia_installer.ui.page_locale import LocalePage
+from sinergia_installer.ui.page_software import SoftwarePage
 from sinergia_installer.ui.page_partitions import PartitionsPage
 from sinergia_installer.ui.page_progress import ProgressPage
 from sinergia_installer.ui.page_summary import SummaryPage
 from sinergia_installer.ui.page_user import UserPage
+from sinergia_installer.ui.page_welcome import WelcomePage
 
 
 class MainWindow(QMainWindow):
@@ -46,6 +48,8 @@ class MainWindow(QMainWindow):
         root_layout.addLayout(header_bar)
 
         self.stack = QStackedWidget()
+        self.page_welcome = WelcomePage(self.config)
+        self.page_software = SoftwarePage(self.config)
         self.page_partitions = PartitionsPage(self.config)
         self.page_locale = LocalePage(self.config)
         self.page_user = UserPage(self.config)
@@ -54,7 +58,7 @@ class MainWindow(QMainWindow):
         self.page_progress.install_finished.connect(self._on_install_finished)
 
         for page in (
-            self.page_partitions, self.page_locale, self.page_user,
+            self.page_welcome, self.page_software, self.page_partitions, self.page_locale, self.page_user,
             self.page_summary, self.page_progress,
         ):
             self.stack.addWidget(page)
@@ -73,19 +77,34 @@ class MainWindow(QMainWindow):
 
     def go_back(self) -> None:
         if not self._in_progress and self.stack.currentIndex() > 0:
-            self.stack.setCurrentIndex(self.stack.currentIndex() - 1)
+            idx = self.stack.currentIndex()
+            prev_idx = idx - 1
+            if self.stack.widget(prev_idx) is self.page_software and self.config.install_mode == "offline":
+                prev_idx = max(0, prev_idx - 1)
+            self.stack.setCurrentIndex(prev_idx)
+            if self.stack.widget(prev_idx) is self.page_software:
+                self.page_software.sync_from_config()
             self._sync_buttons()
 
     def go_next(self) -> None:
         if self._in_progress:
             return
         current = self.stack.currentWidget()
-        if isinstance(current, (PartitionsPage, LocalePage, UserPage)) and not current.save_and_validate():
+        if isinstance(current, (WelcomePage, SoftwarePage, PartitionsPage, LocalePage, UserPage)) and not current.save_and_validate():
             return
         idx = self.stack.currentIndex()
         if idx + 1 < self.stack.count():
             next_idx = idx + 1
+            if self.stack.widget(next_idx) is self.page_software and self.config.install_mode == "offline":
+                self.config.enable_bluetooth = False
+                self.config.enable_printing = False
+                self.config.enable_firewall = False
+                self.config.extra_packages = []
+                self.config.post_packages = []
+                next_idx += 1
             self.stack.setCurrentIndex(next_idx)
+            if self.stack.widget(next_idx) is self.page_software:
+                self.page_software.sync_from_config()
             next_widget = self.stack.widget(next_idx)
             if next_widget is self.page_summary:
                 self.page_summary.refresh_summary()

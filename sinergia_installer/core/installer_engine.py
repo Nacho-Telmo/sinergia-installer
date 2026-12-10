@@ -15,6 +15,11 @@ def build_chroot_env(config: InstallConfig) -> dict[str, str]:
         "ROOT_PASSWORD": root_pw,
         "SUDO_NOPASSWD": "1" if config.sudo_nopasswd else "0",
         "IS_UEFI": "1" if config.partitions.is_uefi else "0",
+        "DESKTOP_ENV": config.desktop_env,
+        "ENABLE_BLUETOOTH": "1" if config.enable_bluetooth else "0",
+        "ENABLE_PRINTING": "1" if config.enable_printing else "0",
+        "ENABLE_FIREWALL": "1" if config.enable_firewall else "0",
+        "POST_EXTRA_PKGS": " ".join(dict.fromkeys(config.post_packages)),
     }
 
 
@@ -240,16 +245,89 @@ class InstallerEngine(QObject):
                     plan.append((f"Activar swap ({e.device})", ["swapon", e.device]))
 
         sfs_cmd = "set -e; SFS=/run/archiso/bootmnt/arch/x86_64/airootfs.sfs; [ -f \"$SFS\" ] || SFS=$(find /run/archiso -name airootfs.sfs 2>/dev/null | head -n 1); if [ -n \"$SFS\" ] && [ -f \"$SFS\" ] && command -v unsquashfs >/dev/null 2>&1; then unsquashfs -f -d /mnt \"$SFS\"; else rsync -aAX --exclude=/dev/* --exclude=/proc/* --exclude=/sys/* --exclude=/tmp/* --exclude=/run/* --exclude=/mnt/* --exclude=/media/* --exclude=/var/tmp/* --exclude=/var/cache/pacman/pkg/* --exclude=/lost+found / /mnt/; fi"
-        krn_cmd = "set -e; KRN=/run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-linux; [ -f \"$KRN\" ] || KRN=$(find /run/archiso -name 'vmlinuz*' 2>/dev/null | head -n 1); [ -f \"$KRN\" ] || [ ! -f /boot/vmlinuz-linux ] || KRN=/boot/vmlinuz-linux; mkdir -p /mnt/boot && cp \"$KRN\" /mnt/boot/vmlinuz-linux"
+        krn_cmd = 'set -e; KRN=/run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-linux; [ -f "$KRN" ] || KRN=$(find /run/archiso -name "vmlinuz*" 2>/dev/null | head -n 1); [ -f "$KRN" ] || [ ! -f /boot/vmlinuz-linux ] || KRN=/boot/vmlinuz-linux; mkdir -p /mnt/boot && cp "$KRN" /mnt/boot/vmlinuz-linux'
         fstab_cmd = 'set -e; printf %s aW1wb3J0IG9zLCBzdWJwcm9jZXNzCgpvcy5tYWtlZGlycygiL21udC9ldGMiLCBleGlzdF9vaz1UcnVlKQpvdXQgPSAiIgp0cnk6CiAgICByID0gc3VicHJvY2Vzcy5ydW4oWyJnZW5mc3RhYiIsICItVSIsICIvbW50Il0sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgY2hlY2s9VHJ1ZSkKICAgIG91dCA9IHIuc3Rkb3V0CmV4Y2VwdCBFeGNlcHRpb246CiAgICByID0gc3VicHJvY2Vzcy5ydW4oWyJmaW5kbW50IiwgIi1ybiIsICItbyIsICJUQVJHRVQsU09VUkNFLEZTVFlQRSxPUFRJT05TIl0sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgY2hlY2s9VHJ1ZSkKICAgIHJvd3MgPSBbXQogICAgZm9yIGxpbmUgaW4gci5zdGRvdXQuc3BsaXRsaW5lcygpOgogICAgICAgIHBhcnRzID0gbGluZS5zcGxpdChOb25lLCAzKQogICAgICAgIGlmIGxlbihwYXJ0cykgPCAzOgogICAgICAgICAgICBjb250aW51ZQogICAgICAgIHRndCwgc3JjLCBmc3QgPSBwYXJ0c1swXSwgcGFydHNbMV0sIHBhcnRzWzJdCiAgICAgICAgb3B0cyA9IHBhcnRzWzNdIGlmIGxlbihwYXJ0cykgPiAzIGVsc2UgImRlZmF1bHRzIgogICAgICAgIGlmIHRndCA9PSAiL21udCIgb3IgdGd0LnN0YXJ0c3dpdGgoIi9tbnQvIik6CiAgICAgICAgICAgIHJlbCA9IHRndFs0Ol0gb3IgIi8iCiAgICAgICAgICAgIG9wdHNfY2xlYW4gPSAiLCIuam9pbih4IGZvciB4IGluIG9wdHMuc3BsaXQoIiwiKSBpZiBub3QgeC5zdGFydHN3aXRoKCJzdWJ2b2w9IikpIG9yICJkZWZhdWx0cyIKICAgICAgICAgICAgcm93cy5hcHBlbmQoZiJ7c3JjfVx0e3JlbH1cdHtmc3R9XHR7b3B0c19jbGVhbn1cdDBcdDAiKQogICAgb3V0ID0gIlxuIi5qb2luKHJvd3MpICsgKCJcbiIgaWYgcm93cyBlbHNlICIiKQoKYXNzZXJ0IG91dC5zdHJpcCgpLCAiZnN0YWIgdmFjaW8iCgpmb3IgZCBpbiBzdWJwcm9jZXNzLnJ1bihbImJsa2lkIiwgIi10IiwgIlRZUEU9c3dhcCIsICItbyIsICJkZXZpY2UiXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlKS5zdGRvdXQuc3BsaXRsaW5lcygpOgogICAgZCA9IGQuc3RyaXAoKQogICAgaWYgbm90IGQ6CiAgICAgICAgY29udGludWUKICAgIHUgPSBzdWJwcm9jZXNzLnJ1bihbImJsa2lkIiwgIi1zIiwgIlVVSUQiLCAiLW8iLCAidmFsdWUiLCBkXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlKS5zdGRvdXQuc3RyaXAoKQogICAgaWYgdSBhbmQgZiJVVUlEPXt1fSIgbm90IGluIG91dDoKICAgICAgICBvdXQgKz0gZiJVVUlEPXt1fVx0bm9uZVx0c3dhcFx0ZGVmYXVsdHNcdDBcdDBcbiIKCndpdGggb3BlbigiL21udC9ldGMvZnN0YWIiLCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGY6CiAgICBmLndyaXRlKG91dCkK | base64 -d | python3 -'
         keyrings_cmd = 'set -e; mkdir -p /mnt/usr/share/pacman/keyrings /mnt/etc/pacman.d; if [ -d /usr/share/pacman/keyrings ]; then cp -a /usr/share/pacman/keyrings/. /mnt/usr/share/pacman/keyrings/; fi; for f in /etc/pacman.d/sinergia-repo.asc /etc/pacman.d/chaotic-mirrorlist; do [ -f "$f" ] && cp -f "$f" /mnt/etc/pacman.d/; done'
-        ml_cmd = 'python3 -c \'from pathlib import Path; p=Path("/mnt/etc/pacman.conf"); t=p.read_text(); nl=chr(10); p.write_text(t.replace("#[multilib]"+nl+"#Include = /etc/pacman.d/mirrorlist", "[multilib]"+nl+"Include = /etc/pacman.d/mirrorlist")) if "#[multilib]" in t else None\' && arch-chroot /mnt pacman -Sy --noconfirm || true'
-        plan.append(("Desplegar sistema base en /mnt", ["bash", "-c", sfs_cmd]))
-        plan.append(("Copiar kernel vmlinuz-linux a /mnt/boot", ["bash", "-c", krn_cmd]))
-        plan.append(("Generar /mnt/etc/fstab", ["bash", "-c", fstab_cmd]))
-        plan.append(("Copiar llaveros y claves locales desde el Live a /mnt", ["bash", "-c", keyrings_cmd]))
-        plan.append(("Habilitar repositorio [multilib] en /mnt/etc/pacman.conf", ["bash", "-c", ml_cmd]))
-        plan.append(("Asignar permisos de ejecución al script de post-instalación", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
+        ml_cmd = (
+            'python3 -c "from pathlib import Path; p=Path(\\\"/mnt/etc/pacman.conf\\\"); t=p.read_text(); nl=chr(10); '
+            'p.write_text(t.replace(\\\"#[multilib]\\\"+nl+\\\"#Include = /etc/pacman.d/mirrorlist\\\", \\\"[multilib]\\\"+nl+\\\"Include = /etc/pacman.d/mirrorlist\\\")) if \\\"#[multilib]\\\" in t else None" '
+            '&& arch-chroot /mnt pacman -Sy --noconfirm || true'
+        )
+
+        if config.install_mode == "online":
+            de_pkgs_map = {
+                "plasma": "plasma sddm sddm-kcm konsole dolphin htop kcalc",
+                "gnome": "gnome gdm gnome-tweaks file-roller xdg-user-dirs-gtk htop gedit gnome-browser-connector extension-manager",
+                "xfce": "xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet gvfs gvfs-mtp gvfs-smb xdg-user-dirs-gtk xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol htop",
+            }
+            de_pkgs = de_pkgs_map.get(config.desktop_env, de_pkgs_map["plasma"])
+            selected_kernels = list(dict.fromkeys(getattr(config, "kernels", None) or ["linux"]))
+            kernel_pkgs_list: list[str] = []
+            for k in selected_kernels:
+                kernel_pkgs_list.append(k)
+                kernel_pkgs_list.append(f"{k}-headers")
+            kernel_pkgs = " ".join(dict.fromkeys(kernel_pkgs_list))
+            base_pkgs = (
+                f"base {kernel_pkgs} linux-firmware networkmanager grub efibootmgr sudo "
+                "pipewire pipewire-pulse wireplumber os-prober ntfs-3g btrfs-progs base-devel "
+                "fastfetch git nano less man-db xdg-user-dirs xdg-utils powerline-fonts"
+            )
+            prep_online_cmd = (
+                "set -e; "
+                "rm -rf /mnt/usr/share/pacman/keyrings; "
+                "mkdir -p /mnt/etc/pacman.d /mnt/usr/share/pacman/keyrings /mnt/var/cache/pacman/pkg; "
+                "cp -f /etc/pacman.conf /mnt/etc/pacman.pacstrap.conf; "
+                "for f in /etc/pacman.d/mirrorlist /etc/pacman.d/sinergia-repo.asc /etc/pacman.d/chaotic-mirrorlist; do "
+                '  [ -f "$f" ] && cp -f "$f" /mnt/etc/pacman.d/; '
+                "done; "
+                "python3 -c \"from pathlib import Path; p = Path('/mnt/etc/pacman.pacstrap.conf'); t = p.read_text(encoding='utf-8'); nl = chr(10); t = t.replace('#[multilib]' + nl + '#Include = /etc/pacman.d/mirrorlist', '[multilib]' + nl + 'Include = /etc/pacman.d/mirrorlist'); p.write_text(t, encoding='utf-8')\"; "
+                "[ -f /mnt/etc/pacman.pacstrap.conf ]"
+            )
+            extra_pkgs = " ".join(dict.fromkeys(config.extra_packages))
+            if config.desktop_env == "gnome":
+                for _pkg in ("gnome-terminal-transparency", "gnome-shell-extension-dash-to-dock"):
+                    if _pkg not in config.post_packages:
+                        config.post_packages.append(_pkg)
+            pacstrap_cmd = (
+                "set -eo pipefail; "
+                "mkdir -p /mnt/var/cache/pacman/pkg; "
+                "set -eo pipefail; "
+                "mkdir -p /mnt/var/cache/pacman/pkg; "
+                f"pacstrap -K -C /mnt/etc/pacman.pacstrap.conf /mnt {base_pkgs} {de_pkgs} {extra_pkgs} < /dev/null; "
+                "rm -f /mnt/etc/pacman.pacstrap.conf; "
+                "cp -f /etc/pacman.conf /mnt/etc/pacman.conf || true"
+            )
+            assets_sync_cmd = (
+                "set -e; "
+                "mkdir -p /mnt/usr/local/bin /mnt/usr/share/pixmaps /mnt/usr/share/backgrounds /mnt/usr/share/sinergia; "
+                "cp -f /usr/local/bin/sinergia-post-install.sh /mnt/usr/local/bin/sinergia-post-install.sh; "
+                "[ -x /usr/local/bin/sinergia-patch-panel ] && cp -f /usr/local/bin/sinergia-patch-panel /mnt/usr/local/bin/sinergia-patch-panel || true; "
+                "[ -f /usr/share/pixmaps/sinergia-linux.png ] && cp -f /usr/share/pixmaps/sinergia-linux.png /mnt/usr/share/pixmaps/sinergia-linux.png || true; "
+                "[ -d /usr/share/backgrounds/sinergia ] && cp -a /usr/share/backgrounds/sinergia /mnt/usr/share/backgrounds/ || true; "
+                "[ -d /usr/share/sinergia ] && cp -a /usr/share/sinergia/. /mnt/usr/share/sinergia/ || true; "
+                "[ -d /usr/share/oh-my-bash ] && rm -rf /mnt/usr/share/oh-my-bash && cp -a /usr/share/oh-my-bash /mnt/usr/share/oh-my-bash || true; "
+                "[ -f /etc/skel/.bashrc ] && mkdir -p /mnt/etc/skel && cp -f /etc/skel/.bashrc /mnt/etc/skel/.bashrc || true; "
+                "mkdir -p /mnt/usr/share/sddm/themes /mnt/etc/sddm.conf.d /mnt/usr/share/plasma/look-and-feel; "
+                "[ -d /usr/share/sddm/themes/sinergia-sddm ] && cp -a /usr/share/sddm/themes/sinergia-sddm /mnt/usr/share/sddm/themes/ || true; "
+                "[ -f /etc/sddm.conf.d/10-sinergia-theme.conf ] && cp -f /etc/sddm.conf.d/10-sinergia-theme.conf /mnt/etc/sddm.conf.d/10-sinergia-theme.conf || true; "
+                "[ -d /usr/share/plasma/look-and-feel/org.sinergia.desktop ] && cp -a /usr/share/plasma/look-and-feel/org.sinergia.desktop /mnt/usr/share/plasma/look-and-feel/ || true; "
+                "rm -f /mnt/etc/sddm.conf.d/autologin.conf"
+            )
+            plan.append(("Preparar repositorios y llaveros en /mnt (modo Online)", ["bash", "-c", prep_online_cmd]))
+            plan.append((f"Descargar e instalar base + {config.desktop_env.upper()} con pacstrap", ["bash", "-c", pacstrap_cmd]))
+            plan.append(("Generar /mnt/etc/fstab", ["bash", "-c", fstab_cmd]))
+            plan.append(("Copiar scripts e identidad de Sinergia a /mnt", ["bash", "-c", assets_sync_cmd]))
+            plan.append(("Asignar permisos de ejecución al script de post-instalación", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
+        else:
+            sfs_cmd = 'set -e; SFS=/run/archiso/bootmnt/arch/x86_64/airootfs.sfs; [ -f "$SFS" ] || SFS=$(find /run/archiso -name airootfs.sfs 2>/dev/null | head -n 1); if [ -n "$SFS" ] && [ -f "$SFS" ] && command -v unsquashfs >/dev/null 2>&1; then unsquashfs -f -d /mnt "$SFS"; else rsync -aAX --exclude=/dev/* --exclude=/proc/* --exclude=/sys/* --exclude=/tmp/* --exclude=/run/* --exclude=/mnt/* --exclude=/media/* --exclude=/var/tmp/* --exclude=/var/cache/pacman/pkg/* --exclude=/lost+found / /mnt/; fi'
+            krn_cmd = 'set -e; KRN=/run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-linux; [ -f "$KRN" ] || KRN=$(find /run/archiso -name "vmlinuz*" 2>/dev/null | head -n 1); [ -f "$KRN" ] || [ ! -f /boot/vmlinuz-linux ] || KRN=/boot/vmlinuz-linux; mkdir -p /mnt/boot && cp "$KRN" /mnt/boot/vmlinuz-linux'
+            plan.append(("Desplegar sistema base en /mnt", ["bash", "-c", sfs_cmd]))
+            plan.append(("Copiar kernel vmlinuz-linux a /mnt/boot", ["bash", "-c", krn_cmd]))
+            plan.append(("Generar /mnt/etc/fstab", ["bash", "-c", fstab_cmd]))
+            plan.append(("Copiar llaveros y claves locales desde el Live a /mnt", ["bash", "-c", keyrings_cmd]))
+            plan.append(("Habilitar repositorio [multilib] en /mnt/etc/pacman.conf", ["bash", "-c", ml_cmd]))
+            plan.append(("Desactivar autologin del Live en SDDM destino", ["rm", "-f", "/mnt/etc/sddm.conf.d/autologin.conf"]))
+            plan.append(("Asignar permisos de ejecución al script de post-instalación", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
         env_vars = [f"{k}={v}" for k, v in build_chroot_env(config).items()]
         plan.append(("Configurar zona horaria, usuario y bootloader en /mnt", ["arch-chroot", "/mnt", "env", *env_vars, "bash", "/usr/local/bin/sinergia-post-install.sh"]))
         plan.append(("Sincronizar escrituras en disco", ["sync"]))

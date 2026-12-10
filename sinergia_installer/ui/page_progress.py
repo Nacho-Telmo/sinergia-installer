@@ -16,29 +16,29 @@ from sinergia_installer.models.install_config import InstallConfig
 
 SLIDES_METADATA: list[tuple[str, str, str]] = [
     (
-        "01_sinergia_linux.png",
-        "Sinergia Linux + KDE Plasma",
-        "Un entorno construido sobre Arch Linux con enfoque comunitario, fluidez y herramientas propias.",
+        "01_arkea_instalador.jpg",
+        "Instalando con Arkea",
+        "Estás instalando con Arkea, un instalador escrito en Python desde cero por la comunidad.",
     ),
     (
-        "02_union_futurista.png",
-        "Software libre y control del sistema",
-        "Configuración limpia, paquetes actualizados y repositorios sinergia-repo y chaotic-aur listos.",
-    ),
-    (
-        "03_cooperacion.png",
-        "Hecho en comunidad",
-        "Compartiendo conocimiento, tutoriales y utilidades abiertas para quienes aprenden y usan Linux.",
-    ),
-    (
-        "04_comunidad_neon.png",
+        "02_comunidad_colaborativa.jpg",
         "Sinergia Comunidad Linuxera",
-        "Un espacio colaborativo para resolver dudas, probar herramientas y crecer juntos en GNU/Linux.",
+        "SinergiaLinux fue creada y es mantenida por Sinergia Comunidad Linuxera de forma colaborativa.",
     ),
     (
-        "05_emblema.png",
-        "Preparando tu nuevo sistema",
-        "Particionando, copiando el sistema base, configurando el usuario y preparando el gestor de arranque.",
+        "03_modos_escritorios.jpg",
+        "Instalación Offline y Online multi-escritorio",
+        "Modo Offline desde el Live y Online con Plasma, GNOME y Xfce, permitiendo elegir y agregar software durante el proceso.",
+    ),
+    (
+        "04_chaotic_aur.jpg",
+        "Repositorio Chaotic-AUR integrado",
+        "Agregamos Chaotic-AUR para facilitar la instalación directa de paquetes binarios que provienen de AUR.",
+    ),
+    (
+        "05_redes_comunidad.jpg",
+        "Sumate a la comunidad",
+        "Suscribite al canal de YouTube de Sinergia Comunidad Linuxera y unite a nuestro canal de Telegram.",
     ),
 ]
 

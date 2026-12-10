@@ -34,6 +34,8 @@ class PartitionAssignment:
 
 @dataclass
 class InstallConfig:
+    install_mode: str = "offline"  # "offline" | "online"
+    desktop_env: str = "plasma"    # "plasma" | "gnome" | "xfce"
     locale: str = "es_AR.UTF-8"
     keymap: str = "us"
     timezone: str = "America/Argentina/Buenos_Aires"
@@ -45,4 +47,10 @@ class InstallConfig:
     root_password: str = ""
     sudo_nopasswd: bool = False
     partitions: PartitionAssignment = field(default_factory=PartitionAssignment)
+    enable_bluetooth: bool = False
+    enable_printing: bool = False
+    enable_firewall: bool = False
+    kernels: list[str] = field(default_factory=lambda: ["linux"])
+    extra_packages: list[str] = field(default_factory=list)
+    post_packages: list[str] = field(default_factory=list)
     dry_run: bool = False
