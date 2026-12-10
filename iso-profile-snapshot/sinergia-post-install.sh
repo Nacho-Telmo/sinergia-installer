@@ -109,7 +109,7 @@ file-db:/usr/share/gdm/greeter-dconf-defaults
 EOF_GDM_PROFILE
         cat >| /etc/dconf/db/gdm.d/01-sinergia-login <<'EOF_GDM_DB'
 [org/gnome/login-screen]
-logo='/usr/share/pixmaps/sinergia-linux.png'
+logo='/usr/share/pixmaps/sinergia-gdm-logo.png'
 disable-user-list=false
 
 [org/gnome/desktop/interface]

@@ -155,20 +155,21 @@ class InstallerEngine(QObject):
                 'SWAP_DEV="$(cat /run/sinergia-auto/swap_dev)"',
                 f'FS="{fs}"',
                 'if [ "$FS" = "btrfs" ]; then',
-                '  mkfs.btrfs -f "$ROOT_DEV"',
-                '  mkdir -p /mnt_btrfs && mount -o subvolid=5 "$ROOT_DEV" /mnt_btrfs',
+                '  wipefs -af "$ROOT_DEV" 2>/dev/null || true',
+                '  mkfs.btrfs -f "$ROOT_DEV" && udevadm settle',
+                '  mkdir -p /mnt_btrfs && mount -t btrfs -o subvolid=5 "$ROOT_DEV" /mnt_btrfs',
                 '  btrfs subvolume create /mnt_btrfs/@',
                 '  [ -z "$HOME_DEV" ] && btrfs subvolume create /mnt_btrfs/@home',
                 '  btrfs subvolume create /mnt_btrfs/@log',
                 '  btrfs subvolume create /mnt_btrfs/@cache',
                 '  btrfs subvolume create /mnt_btrfs/@snapshots',
                 '  umount /mnt_btrfs && rmdir /mnt_btrfs && mkdir -p /mnt',
-                '  mount -o subvol=@,compress=zstd:1,noatime "$ROOT_DEV" /mnt',
+                '  mount -t btrfs -o subvol=@,compress=zstd:1,noatime "$ROOT_DEV" /mnt',
                 '  mkdir -p /mnt/var/log /mnt/var/cache /mnt/.snapshots',
-                '  [ -z "$HOME_DEV" ] && mkdir -p /mnt/home && mount -o subvol=@home,compress=zstd:1,noatime "$ROOT_DEV" /mnt/home',
-                '  mount -o subvol=@log,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/log',
-                '  mount -o subvol=@cache,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/cache',
-                '  mount -o subvol=@snapshots,compress=zstd:1,noatime "$ROOT_DEV" /mnt/.snapshots',
+                '  [ -z "$HOME_DEV" ] && mkdir -p /mnt/home && mount -t btrfs -o subvol=@home,compress=zstd:1,noatime "$ROOT_DEV" /mnt/home',
+                '  mount -t btrfs -o subvol=@log,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/log',
+                '  mount -t btrfs -o subvol=@cache,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/cache',
+                '  mount -t btrfs -o subvol=@snapshots,compress=zstd:1,noatime "$ROOT_DEV" /mnt/.snapshots',
                 'else',
                 f'  {("mkfs.xfs -f" if fs == "xfs" else "mkfs.ext4 -F")} "$ROOT_DEV" && udevadm settle && mkdir -p /mnt && mount -t "$FS" "$ROOT_DEV" /mnt',
                 'fi',
@@ -193,18 +194,18 @@ class InstallerEngine(QObject):
                 if r_fs == "btrfs" and root_entry.format_part:
                     b_parts = [
                         "set -euo pipefail",
-                        f'mkdir -p /mnt_btrfs && mount -o subvolid=5 "{r_dev}" /mnt_btrfs',
+                        f'udevadm settle && mkdir -p /mnt_btrfs && mount -t btrfs -o subvolid=5 "{r_dev}" /mnt_btrfs',
                         "btrfs subvolume create /mnt_btrfs/@",
                         *([] if has_separate_home else ["btrfs subvolume create /mnt_btrfs/@home"]),
                         "btrfs subvolume create /mnt_btrfs/@log",
                         "btrfs subvolume create /mnt_btrfs/@cache",
                         "btrfs subvolume create /mnt_btrfs/@snapshots",
-                        f'umount /mnt_btrfs && rmdir /mnt_btrfs && mkdir -p /mnt && mount -o subvol=@,compress=zstd:1,noatime "{r_dev}" /mnt',
+                        f'umount /mnt_btrfs && rmdir /mnt_btrfs && mkdir -p /mnt && mount -t btrfs -o subvol=@,compress=zstd:1,noatime "{r_dev}" /mnt',
                         "mkdir -p /mnt/var/log /mnt/var/cache /mnt/.snapshots",
-                        *([] if has_separate_home else [f'mkdir -p /mnt/home && mount -o subvol=@home,compress=zstd:1,noatime "{r_dev}" /mnt/home']),
-                        f'mount -o subvol=@log,compress=zstd:1,noatime "{r_dev}" /mnt/var/log',
-                        f'mount -o subvol=@cache,compress=zstd:1,noatime "{r_dev}" /mnt/var/cache',
-                        f'mount -o subvol=@snapshots,compress=zstd:1,noatime "{r_dev}" /mnt/.snapshots',
+                        *([] if has_separate_home else [f'mkdir -p /mnt/home && mount -t btrfs -o subvol=@home,compress=zstd:1,noatime "{r_dev}" /mnt/home']),
+                        f'mount -t btrfs -o subvol=@log,compress=zstd:1,noatime "{r_dev}" /mnt/var/log',
+                        f'mount -t btrfs -o subvol=@cache,compress=zstd:1,noatime "{r_dev}" /mnt/var/cache',
+                        f'mount -t btrfs -o subvol=@snapshots,compress=zstd:1,noatime "{r_dev}" /mnt/.snapshots',
                     ]
                     plan.append((f"Crear subvolúmenes BTRFS y montar raíz {r_dev} en /mnt", ["bash", "-c", nl.join(b_parts) + nl]))
                 else:
@@ -214,7 +215,7 @@ class InstallerEngine(QObject):
                         f'FST="$(blkid -s TYPE -o value "$DEV" 2>/dev/null || true)"\n'
                         'mkdir -p /mnt\n'
                         'if [ "$FST" = "btrfs" ] && btrfs subvolume list "$DEV" 2>/dev/null | grep -qE " path @$" ; then\n'
-                        '  mount -o subvol=@,compress=zstd:1,noatime "$DEV" /mnt\n'
+                        '  mount -t btrfs -o subvol=@,compress=zstd:1,noatime "$DEV" /mnt\n'
                         'else\n'
                         '  mount "$DEV" /mnt\n'
                         'fi\n'
@@ -302,7 +303,7 @@ class InstallerEngine(QObject):
                 "mkdir -p /mnt/usr/local/bin /mnt/usr/share/pixmaps /mnt/usr/share/backgrounds /mnt/usr/share/sinergia; "
                 "cp -f /usr/local/bin/sinergia-post-install.sh /mnt/usr/local/bin/sinergia-post-install.sh; "
                 "[ -x /usr/local/bin/sinergia-patch-panel ] && cp -f /usr/local/bin/sinergia-patch-panel /mnt/usr/local/bin/sinergia-patch-panel || true; "
-                "[ -f /usr/share/pixmaps/sinergia-linux.png ] && cp -f /usr/share/pixmaps/sinergia-linux.png /mnt/usr/share/pixmaps/sinergia-linux.png || true; "
+                '[ -f /usr/share/pixmaps/sinergia-linux.png ] && cp -f /usr/share/pixmaps/sinergia-linux.png /mnt/usr/share/pixmaps/sinergia-linux.png || true; for _s in "/usr/share/pixmaps/sinergia-gdm-logo.png" "/home/nacho/Leo sinergia/sinergia_welcome/welcome.svg"; do if [ -f "$_s" ]; then cp -f "$_s" /mnt/usr/share/pixmaps/sinergia-gdm-logo.png && chmod 0644 /mnt/usr/share/pixmaps/sinergia-gdm-logo.png && break; fi; done; '
                 "[ -d /usr/share/backgrounds/sinergia ] && cp -a /usr/share/backgrounds/sinergia /mnt/usr/share/backgrounds/ || true; "
                 "[ -d /usr/share/sinergia ] && cp -a /usr/share/sinergia/. /mnt/usr/share/sinergia/ || true; "
                 "[ -d /usr/share/oh-my-bash ] && rm -rf /mnt/usr/share/oh-my-bash && cp -a /usr/share/oh-my-bash /mnt/usr/share/oh-my-bash || true; "
