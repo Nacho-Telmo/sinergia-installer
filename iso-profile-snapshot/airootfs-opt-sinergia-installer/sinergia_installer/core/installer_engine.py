@@ -257,7 +257,7 @@ class InstallerEngine(QObject):
         if config.install_mode == "online":
             de_pkgs_map = {
                 "plasma": "plasma sddm sddm-kcm konsole dolphin htop kcalc",
-                "gnome": "gnome gdm gnome-terminal gnome-tweaks file-roller xdg-user-dirs-gtk htop",
+                "gnome": "gnome gdm gnome-tweaks file-roller xdg-user-dirs-gtk htop gedit gnome-browser-connector extension-manager",
                 "xfce": "xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet gvfs gvfs-mtp gvfs-smb xdg-user-dirs-gtk xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol htop",
             }
             de_pkgs = de_pkgs_map.get(config.desktop_env, de_pkgs_map["plasma"])
@@ -284,6 +284,10 @@ class InstallerEngine(QObject):
                 "[ -f /mnt/etc/pacman.pacstrap.conf ]"
             )
             extra_pkgs = " ".join(dict.fromkeys(config.extra_packages))
+            if config.desktop_env == "gnome":
+                for _pkg in ("gnome-terminal-transparency", "gnome-shell-extension-dash-to-dock"):
+                    if _pkg not in config.post_packages:
+                        config.post_packages.append(_pkg)
             pacstrap_cmd = (
                 "set -eo pipefail; "
                 "mkdir -p /mnt/var/cache/pacman/pkg; "

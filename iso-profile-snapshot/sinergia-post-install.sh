@@ -659,6 +659,34 @@ rm -f /etc/mkinitcpio.conf.d/archiso.conf
 if pacman -Qi mkinitcpio-archiso >/dev/null 2>&1; then
     pacman -Rdd --noconfirm mkinitcpio-archiso
 fi
+ROOT_FSTYPE="$(findmnt -n -o FSTYPE / 2>/dev/null || true)"
+if [[ -z "${ROOT_FSTYPE}" && -f /etc/fstab ]]; then
+    ROOT_FSTYPE="$(awk '$2 == "/" {print $3}' /etc/fstab | head -n1)"
+fi
+if [[ "${ROOT_FSTYPE}" == "btrfs" ]]; then
+    if ! pacman -Qi btrfs-progs >/dev/null 2>&1; then
+        pacman -S --needed --noconfirm btrfs-progs || true
+    fi
+    if [[ -f /etc/mkinitcpio.conf ]] && ! grep -Eq '^MODULES=.*\bbtrfs\b' /etc/mkinitcpio.conf; then
+        python3 - <<'PY_MK'
+from pathlib import Path
+p = Path("/etc/mkinitcpio.conf")
+txt = p.read_text(encoding="utf-8")
+lines = txt.splitlines(keepends=True)
+out = []
+done = False
+for line in lines:
+    if not done and line.startswith("MODULES=("):
+        if "()" in line:
+            line = line.replace("()", "(btrfs)", 1)
+        elif ")" in line:
+            line = line.replace(")", " btrfs)", 1)
+        done = True
+    out.append(line)
+p.write_text("".join(out), encoding="utf-8")
+PY_MK
+    fi
+fi
 mkinitcpio -P
 
 if [[ -f /etc/default/grub ]]; then
@@ -1108,3 +1136,102 @@ configure_sinergia_grub_theme() {
 }
 
 configure_sinergia_grub_theme
+
+# === SINERGIA GNOME EXTENSIONS (EGO) ===
+if [[ "${DESKTOP_ENV:-}" == "gnome" ]]; then
+    echo "==> Instalando extensiones desde extensions.gnome.org..."
+    pacman -S --needed --noconfirm jq unzip curl || true
+
+    SHELL_VER="$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -n1)"
+    if [[ -z "${SHELL_VER}" ]]; then
+        SHELL_VER="$(pacman -Q gnome-shell 2>/dev/null | awk '{print $2}' | cut -d. -f1 | tr -cd '0-9')"
+    fi
+    echo "==> Versión de GNOME Shell detectada: ${SHELL_VER:-desconocida}"
+
+    EGO_EXTENSIONS=(
+        "compiz-alike-magic-lamp-effect@hermes83.github.com"
+        "compiz-windows-effect@hermes83.github.com"
+        "arcmenu@arcmenu.com"
+        "monitor@astraext.github.io"
+        "burn-my-windows@schneegans.github.com"
+        "CoverflowAltTab@palatis.blogspot.com"
+        "desktop-cube@schneegans.github.com"
+        "tiling-assistant@leleat-on-github"
+    )
+
+    if [[ -n "${SHELL_VER}" ]] && command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v unzip >/dev/null 2>&1; then
+        SKEL_EXT_DIR="/etc/skel/.local/share/gnome-shell/extensions"
+        mkdir -p "${SKEL_EXT_DIR}"
+        TMP_EGO_DIR="$(mktemp -d /tmp/sinergia-ego.XXXXXX)"
+
+        for uuid in "${EGO_EXTENSIONS[@]}"; do
+            echo "  -> Descargando extensión: ${uuid}"
+            info_json="$(curl -fsSL "https://extensions.gnome.org/extension-info/?uuid=${uuid}&shell_version=${SHELL_VER}" 2>/dev/null || true)"
+            dl_path="$(printf '%s' "${info_json}" | jq -r '.download_url // empty' 2>/dev/null || true)"
+            if [[ -z "${dl_path}" ]]; then
+                echo "     [AVISO] No se encontró versión compatible para GNOME ${SHELL_VER}: ${uuid}"
+                continue
+            fi
+            zip_file="${TMP_EGO_DIR}/${uuid}.zip"
+            if curl -fsSL "https://extensions.gnome.org${dl_path}" -o "${zip_file}"; then
+                rm -rf "${SKEL_EXT_DIR:?}/${uuid}"
+                mkdir -p "${SKEL_EXT_DIR}/${uuid}"
+                unzip -oq "${zip_file}" -d "${SKEL_EXT_DIR}/${uuid}"
+                if [[ -d "${SKEL_EXT_DIR}/${uuid}/schemas" ]] && command -v glib-compile-schemas >/dev/null 2>&1; then
+                    glib-compile-schemas "${SKEL_EXT_DIR}/${uuid}/schemas" || true
+                fi
+                for u_home in /home/*; do
+                    [[ -d "${u_home}" ]] || continue
+                    u_owner="$(stat -c '%U:%G' "${u_home}")"
+                    u_ext_dir="${u_home}/.local/share/gnome-shell/extensions"
+                    mkdir -p "${u_ext_dir}"
+                    rm -rf "${u_ext_dir:?}/${uuid}"
+                    cp -a "${SKEL_EXT_DIR}/${uuid}" "${u_ext_dir}/${uuid}"
+                    chown -R "${u_owner}" "${u_home}/.local" 2>/dev/null || true
+                done
+            else
+                echo "     [AVISO] Error al descargar ${uuid}"
+            fi
+        done
+
+        rm -rf "${TMP_EGO_DIR}"
+    else
+        echo "  [AVISO] Faltan herramientas (curl/jq/unzip) o versión de GNOME Shell; omitiendo descarga de extensiones."
+    fi
+
+    echo "==> Habilitando extensiones de GNOME por defecto desde el primer inicio..."
+    ALL_GNOME_EXTS=(
+        "dash-to-dock@micxgx.gmail.com"
+        "${EGO_EXTENSIONS[@]}"
+    )
+    EXT_LIST_GSETTINGS="$(printf "'%s', " "${ALL_GNOME_EXTS[@]}")"
+    EXT_LIST_GSETTINGS="[${EXT_LIST_GSETTINGS%, }]"
+
+    mkdir -p /usr/share/glib-2.0/schemas
+    cat >| /usr/share/glib-2.0/schemas/99_sinergia-gnome.gschema.override <<EOF_GNOME_EXT
+[org.gnome.shell]
+disable-user-extensions=false
+enabled-extensions=${EXT_LIST_GSETTINGS}
+EOF_GNOME_EXT
+    glib-compile-schemas /usr/share/glib-2.0/schemas || true
+
+    mkdir -p /etc/skel/.config/autostart
+    cat >| /etc/skel/.config/autostart/sinergia-enable-extensions.desktop <<'EOF_GNOME_AUTO'
+[Desktop Entry]
+Type=Application
+Name=Sinergia Enable GNOME Extensions
+Exec=/bin/bash -c 'gsettings set org.gnome.shell disable-user-extensions false; for ext in dash-to-dock@micxgx.gmail.com compiz-alike-magic-lamp-effect@hermes83.github.com compiz-windows-effect@hermes83.github.com arcmenu@arcmenu.com monitor@astraext.github.io burn-my-windows@schneegans.github.com CoverflowAltTab@palatis.blogspot.com desktop-cube@schneegans.github.com tiling-assistant@leleat-on-github; do gnome-extensions enable "$ext" 2>/dev/null || true; done; mkdir -p "$HOME/.config/autostart"; printf "Hidden=true\n" >> "$HOME/.config/autostart/sinergia-enable-extensions.desktop"'
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF_GNOME_AUTO
+    chmod 0644 /etc/skel/.config/autostart/sinergia-enable-extensions.desktop
+
+    for u_home in /home/*; do
+        [[ -d "${u_home}" ]] || continue
+        u_owner="$(stat -c '%U:%G' "${u_home}")"
+        mkdir -p "${u_home}/.config/autostart"
+        cp -f /etc/skel/.config/autostart/sinergia-enable-extensions.desktop "${u_home}/.config/autostart/sinergia-enable-extensions.desktop"
+        chown -R "${u_owner}" "${u_home}/.config" 2>/dev/null || true
+    done
+fi

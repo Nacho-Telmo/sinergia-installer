@@ -200,8 +200,10 @@ class SoftwarePage(QWidget):
         grp_torrent_l = QVBoxLayout(grp_torrent)
         self.chk_qbittorrent = QCheckBox("qBittorrent — qbittorrent")
         self.chk_transmission = QCheckBox("")
+        self.chk_fragments = QCheckBox("Fragments (cliente BitTorrent GNOME) — fragments")
         grp_torrent_l.addWidget(self.chk_qbittorrent)
         grp_torrent_l.addWidget(self.chk_transmission)
+        grp_torrent_l.addWidget(self.chk_fragments)
 
         mm_layout.addWidget(grp_player)
         mm_layout.addWidget(grp_torrent)
@@ -333,6 +335,9 @@ class SoftwarePage(QWidget):
         self.chk_pdf_viewer.setText(pdf_label)
         self.chk_scanner.setText(scan_label)
         self.chk_transmission.setText(tr_label)
+        is_gnome = self.config.desktop_env == "gnome"
+        self.chk_fragments.setVisible(is_gnome)
+        self.chk_fragments.setEnabled(is_gnome)
 
         pkgs = set(self.config.extra_packages) | set(self.config.post_packages)
         selected_kernels = set(getattr(self.config, "kernels", None) or ["linux"])
@@ -383,6 +388,7 @@ class SoftwarePage(QWidget):
         self.chk_transmission.setChecked(
             tr_pkg in pkgs or any(p in pkgs for p in ("transmission-qt", "transmission-gtk"))
         )
+        self.chk_fragments.setChecked("fragments" in pkgs)
         self.chk_bleachbit.setChecked("bleachbit" in pkgs)
         self.chk_gparted.setChecked("gparted" in pkgs)
         self.chk_gnome_disks.setChecked("gnome-disk-utility" in pkgs)
@@ -522,6 +528,8 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("qbittorrent")
         if self.chk_transmission.isChecked():
             pacstrap_pkgs.append(tr_pkg)
+        if de == "gnome" and self.chk_fragments.isChecked():
+            pacstrap_pkgs.append("fragments")
 
         # Utilidades y respaldo
         if self.chk_bleachbit.isChecked():
