@@ -73,7 +73,7 @@ class InstallerEngine(QObject):
             f"IS_UEFI=\"{uefi}\"",
             "for m in $(lsblk -ln -o MOUNTPOINT \"$DISK\" | awk 'NF' | sort -r); do umount -R \"$m\" 2>/dev/null || true; done",
             "for part in $(lsblk -ln -o PATH \"$DISK\" | tail -n +2); do swapoff \"$part\" 2>/dev/null || true; done",
-            "wipefs -af \"$DISK\" && sgdisk --zap-all \"$DISK\"",
+            "wipefs -af \"$DISK\" && sgdisk --zap-all \"$DISK\" && udevadm settle",
             "n=1; EFI_N=''",
             "if [ \"$IS_UEFI\" = \"1\" ]; then sgdisk -n \"${n}:0:+512M\" -t \"${n}:ef00\" -c \"${n}:EFI\" \"$DISK\"; EFI_N=\"$n\"; n=$((n+1)); else sgdisk -n \"${n}:0:+2M\" -t \"${n}:ef02\" -c \"${n}:BIOS_BOOT\" \"$DISK\"; n=$((n+1)); fi",
             "SWAP_N=''",
@@ -170,10 +170,10 @@ class InstallerEngine(QObject):
                 '  mount -o subvol=@cache,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/cache',
                 '  mount -o subvol=@snapshots,compress=zstd:1,noatime "$ROOT_DEV" /mnt/.snapshots',
                 'else',
-                f'  {("mkfs.xfs -f" if fs == "xfs" else "mkfs.ext4 -F")} "$ROOT_DEV" && mkdir -p /mnt && mount "$ROOT_DEV" /mnt',
+                f'  {("mkfs.xfs -f" if fs == "xfs" else "mkfs.ext4 -F")} "$ROOT_DEV" && udevadm settle && mkdir -p /mnt && mount -t "$FS" "$ROOT_DEV" /mnt',
                 'fi',
                 'if [ -n "$EFI_DEV" ]; then mkdir -p /mnt/boot/efi && mkfs.fat -F32 "$EFI_DEV" && udevadm settle && mount -t vfat "$EFI_DEV" /mnt/boot/efi; fi',
-                'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && mount -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; elif [ "$FS" = "xfs" ]; then mkfs.xfs -f "$HOME_DEV" && mount "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && mount "$HOME_DEV" /mnt/home; fi; fi',
+                'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && udevadm settle && mount -t btrfs -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; elif [ "$FS" = "xfs" ]; then mkfs.xfs -f "$HOME_DEV" && udevadm settle && mount -t xfs "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && udevadm settle && mount -t ext4 "$HOME_DEV" /mnt/home; fi; fi',
                 'if [ -n "$SWAP_DEV" ]; then mkswap -f "$SWAP_DEV" && swapon "$SWAP_DEV"; fi',
             ]
             plan.append((f"Formatear y montar particiones ({fs.upper()}) en /mnt", ["bash", "-c", nl.join(prep_parts) + nl]))
