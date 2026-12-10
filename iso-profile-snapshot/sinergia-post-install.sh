@@ -315,6 +315,43 @@ EOF_GNOME_USER_PROFILE
         GNOME_XKB_SOURCE="[('xkb', '${XKB_LAYOUT}')]"
     fi
 
+    GNOME_FAVORITE_APPS="'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop'"
+    _GNOME_BROWSER=""
+    for _b in firefox.desktop chromium.desktop librewolf.desktop zen.desktop brave-browser.desktop; do
+        if [[ -f "/usr/share/applications/${_b}" || -f "/usr/local/share/applications/${_b}" ]]; then
+            _GNOME_BROWSER="${_b}"
+            break
+        fi
+    done
+    if [[ -z "${_GNOME_BROWSER}" ]]; then
+        _ALT_B="$(find /usr/share/applications /usr/local/share/applications -maxdepth 1 \( -iname '*chromium*' -o -iname '*firefox*' -o -iname '*librewolf*' -o -iname '*brave*' -o -iname '*zen*' \) -name '*.desktop' 2>/dev/null | head -n1)"
+        [[ -n "${_ALT_B}" ]] && _GNOME_BROWSER="$(basename "${_ALT_B}")"
+    fi
+    if [[ -n "${_GNOME_BROWSER}" ]]; then
+        GNOME_FAVORITE_APPS="${GNOME_FAVORITE_APPS}, '${_GNOME_BROWSER}'"
+    fi
+
+    GNOME_ICON_THEME="Vortex-Dark"
+    if command -v git >/dev/null 2>&1; then
+        echo "==> Instalando tema de iconos Conflux para GNOME..."
+        rm -rf /usr/share/icons/Conflux
+        if git clone --depth=1 https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme.git /usr/share/icons/Conflux 2>/dev/null; then
+            rm -rf /usr/share/icons/Conflux/.git
+            if [[ -f /usr/share/icons/Conflux/index.theme ]]; then
+                if grep -q '^Inherits=' /usr/share/icons/Conflux/index.theme; then
+                    sed -i 's/^Inherits=.*/Inherits=Adwaita,breeze,hicolor/' /usr/share/icons/Conflux/index.theme
+                else
+                    sed -i '/^\[Icon Theme\]/a Inherits=Adwaita,breeze,hicolor' /usr/share/icons/Conflux/index.theme
+                fi
+            fi
+            command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/Conflux || true
+            GNOME_ICON_THEME="Conflux"
+        else
+            echo "  [AVISO] No se pudo clonar Conflux; se mantiene Vortex-Dark en GNOME."
+            rm -rf /usr/share/icons/Conflux
+        fi
+    fi
+
     cat >| /etc/dconf/db/local.d/01-sinergia-desktop <<EOF_GNOME_LOCAL_DB
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg'
@@ -327,7 +364,7 @@ picture-options='zoom'
 
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
-icon-theme='Vortex-Dark'
+icon-theme='${GNOME_ICON_THEME}'
 
 [org/gnome/desktop/wm/preferences]
 button-layout='appmenu:minimize,maximize,close'
@@ -337,7 +374,7 @@ sources=${GNOME_XKB_SOURCE}
 
 [org/gnome/shell]
 welcome-dialog-last-shown-version='99.0'
-favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'firefox.desktop']
+favorite-apps=[${GNOME_FAVORITE_APPS}]
 
 [org/gnome/terminal/legacy/profiles:]
 default='b1dcc9dd-5262-4d8d-a863-c897e6d979b9'
@@ -1225,12 +1262,30 @@ enabled-extensions=${EXT_LIST_GSETTINGS}
 EOF_GNOME_EXT
     glib-compile-schemas /usr/share/glib-2.0/schemas || true
 
+    mkdir -p /etc/skel/.config/burn-my-windows/profiles
+    cat >| /etc/skel/.config/burn-my-windows/profiles/sinergia.conf <<'EOF_BMW_PROFILE'
+[burn-my-windows-profile]
+fire-enable-effect=false
+hexagon-enable-effect=true
+hexagon-animation-time=450
+hexagon-scale=3.0
+EOF_BMW_PROFILE
+    chmod 0644 /etc/skel/.config/burn-my-windows/profiles/sinergia.conf
+
+    for u_home in /home/*; do
+        [[ -d "${u_home}" ]] || continue
+        u_owner="$(stat -c '%U:%G' "${u_home}")"
+        mkdir -p "${u_home}/.config/burn-my-windows/profiles"
+        cp -f /etc/skel/.config/burn-my-windows/profiles/sinergia.conf "${u_home}/.config/burn-my-windows/profiles/sinergia.conf"
+        chown -R "${u_owner}" "${u_home}/.config/burn-my-windows" 2>/dev/null || true
+    done
+
     mkdir -p /etc/skel/.config/autostart
     cat >| /etc/skel/.config/autostart/sinergia-enable-extensions.desktop <<'EOF_GNOME_AUTO'
 [Desktop Entry]
 Type=Application
 Name=Sinergia Enable GNOME Extensions
-Exec=/bin/bash -c 'gsettings set org.gnome.shell disable-user-extensions false; for ext in dash-to-dock@micxgx.gmail.com compiz-alike-magic-lamp-effect@hermes83.github.com compiz-windows-effect@hermes83.github.com arcmenu@arcmenu.com monitor@astraext.github.io burn-my-windows@schneegans.github.com CoverflowAltTab@palatis.blogspot.com desktop-cube@schneegans.github.com tiling-assistant@leleat-on-github; do gnome-extensions enable "$ext" 2>/dev/null || true; done; favs=""; for app in org.gnome.Nautilus.desktop org.gnome.Terminal.desktop firefox.desktop chromium.desktop; do if [ -f "/usr/share/applications/$app" ] || [ -f "/usr/local/share/applications/$app" ]; then favs="${favs:+$favs, }\x27$app\x27"; fi; done; [ -n "$favs" ] && gsettings set org.gnome.shell favorite-apps "[$favs]" 2>/dev/null || true; tid=$(gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null | tr -d "\x27"); [ -z "$tid" ] && tid="b1dcc9dd-5262-4d8d-a863-c897e6d979b9"; dconf write "/org/gnome/terminal/legacy/profiles:/:$tid/use-transparent-background" true 2>/dev/null || true; dconf write "/org/gnome/terminal/legacy/profiles:/:$tid/background-transparency-percent" 12 2>/dev/null || true; mkdir -p "$HOME/.config/autostart"; printf "Hidden=true\n" >> "$HOME/.config/autostart/sinergia-enable-extensions.desktop"'
+Exec=/bin/bash -c 'gsettings set org.gnome.shell disable-user-extensions false; for ext in dash-to-dock@micxgx.gmail.com compiz-alike-magic-lamp-effect@hermes83.github.com compiz-windows-effect@hermes83.github.com arcmenu@arcmenu.com monitor@astraext.github.io burn-my-windows@schneegans.github.com CoverflowAltTab@palatis.blogspot.com desktop-cube@schneegans.github.com tiling-assistant@leleat-on-github; do gnome-extensions enable "$ext" 2>/dev/null || true; done; bmw_schema="$HOME/.local/share/gnome-shell/extensions/burn-my-windows@schneegans.github.com/schemas"; [ -d "$bmw_schema" ] && [ -f "$HOME/.config/burn-my-windows/profiles/sinergia.conf" ] && gsettings --schemadir "$bmw_schema" set org.gnome.shell.extensions.burn-my-windows active-profile "$HOME/.config/burn-my-windows/profiles/sinergia.conf" 2>/dev/null || true; favs=""; for app in org.gnome.Nautilus.desktop org.gnome.Terminal.desktop; do if [ -f "/usr/share/applications/$app" ] || [ -f "/usr/local/share/applications/$app" ]; then favs="${favs:+$favs, }\x27$app\x27"; fi; done; b_found=""; for b in firefox.desktop chromium.desktop librewolf.desktop zen.desktop brave-browser.desktop; do if [ -f "/usr/share/applications/$b" ] || [ -f "/usr/local/share/applications/$b" ]; then b_found="$b"; break; fi; done; [ -z "$b_found" ] && b_found=$(find /usr/share/applications /usr/local/share/applications -maxdepth 1 \( -iname "*chromium*" -o -iname "*firefox*" -o -iname "*librewolf*" -o -iname "*brave*" -o -iname "*zen*" \) -name "*.desktop" 2>/dev/null | head -n1 | xargs -r basename); [ -n "$b_found" ] && favs="${favs:+$favs, }\x27$b_found\x27"; [ -n "$favs" ] && gsettings set org.gnome.shell favorite-apps "[$favs]" 2>/dev/null || true; tid=$(gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null | tr -d "\x27"); [ -z "$tid" ] && tid="b1dcc9dd-5262-4d8d-a863-c897e6d979b9"; dconf write "/org/gnome/terminal/legacy/profiles:/:$tid/use-transparent-background" true 2>/dev/null || true; dconf write "/org/gnome/terminal/legacy/profiles:/:$tid/background-transparency-percent" 12 2>/dev/null || true; icon_t="Vortex-Dark"; [ -d "/usr/share/icons/Conflux" ] && icon_t="Conflux"; gsettings set org.gnome.desktop.interface icon-theme "$icon_t" 2>/dev/null || true; mkdir -p "$HOME/.config/autostart"; printf "Hidden=true\n" >> "$HOME/.config/autostart/sinergia-enable-extensions.desktop"'
 OnlyShowIn=GNOME;
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
