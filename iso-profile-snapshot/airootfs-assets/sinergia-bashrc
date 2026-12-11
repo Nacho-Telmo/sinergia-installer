@@ -1,0 +1,32 @@
+# ~/.bashrc - Sinergia Linux (Oh My Bash + powerline)
+case $- in
+  *i*) ;;
+    *) return;;
+esac
+
+export OSH='/usr/share/oh-my-bash'
+OSH_THEME="powerline"
+OMB_USE_SUDO=true
+OMB_PROMPT_SHOW_PYTHON_VENV=true
+
+completions=(
+  git
+  composer
+  ssh
+)
+
+aliases=(
+  general
+)
+
+plugins=(
+  git
+  bashmarks
+)
+
+if [ -f "$OSH/oh-my-bash.sh" ]; then
+  source "$OSH/oh-my-bash.sh"
+fi
+
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'

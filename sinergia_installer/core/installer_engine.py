@@ -194,7 +194,7 @@ class InstallerEngine(QObject):
                 if r_fs == "btrfs" and root_entry.format_part:
                     b_parts = [
                         "set -euo pipefail",
-                        f'udevadm settle && mkdir -p /mnt_btrfs && mount -t btrfs -o subvolid=5 "{r_dev}" /mnt_btrfs',
+                        f'mkdir -p /mnt_btrfs && udevadm settle && mount -t btrfs -o subvolid=5 "{r_dev}" /mnt_btrfs',
                         "btrfs subvolume create /mnt_btrfs/@",
                         *([] if has_separate_home else ["btrfs subvolume create /mnt_btrfs/@home"]),
                         "btrfs subvolume create /mnt_btrfs/@log",

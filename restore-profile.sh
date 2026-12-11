@@ -848,3 +848,21 @@ OnlyShowIn=KDE;
 X-KDE-autostart-phase=2
 EOF_WELCOME_LIVE_DESK
 chmod 0644 "${AIROOTFS_DIR}/etc/xdg/autostart/sinergia-welcome.desktop"
+
+# --- Logo GDM, .bashrc y oh-my-bash ---
+if [[ -f "${SNAPSHOT_DIR}/airootfs-assets/sinergia-gdm-logo.png" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/share/pixmaps"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-gdm-logo.png" "${AIROOTFS_DIR}/usr/share/pixmaps/sinergia-gdm-logo.png"
+fi
+
+if [[ -f "${SNAPSHOT_DIR}/airootfs-assets/sinergia-bashrc" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/etc/skel" "${AIROOTFS_DIR}/home/live" "${AIROOTFS_DIR}/root"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-bashrc" "${AIROOTFS_DIR}/etc/skel/.bashrc"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-bashrc" "${AIROOTFS_DIR}/home/live/.bashrc"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-bashrc" "${AIROOTFS_DIR}/root/.bashrc"
+fi
+
+if [[ -d "${SNAPSHOT_DIR}/airootfs-assets/oh-my-bash" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/share/oh-my-bash"
+    rsync -a --delete "${SNAPSHOT_DIR}/airootfs-assets/oh-my-bash/" "${AIROOTFS_DIR}/usr/share/oh-my-bash/"
+fi
