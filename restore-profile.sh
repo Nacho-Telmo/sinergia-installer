@@ -866,3 +866,14 @@ if [[ -d "${SNAPSHOT_DIR}/airootfs-assets/oh-my-bash" ]]; then
     install -d -m 0755 "${AIROOTFS_DIR}/usr/share/oh-my-bash"
     rsync -a --delete "${SNAPSHOT_DIR}/airootfs-assets/oh-my-bash/" "${AIROOTFS_DIR}/usr/share/oh-my-bash/"
 fi
+
+# --- Icono ArcMenu para GNOME ---
+if [[ -f "${SNAPSHOT_DIR}/airootfs-assets/sinergia-arcmenu.svg" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/share/icons/hicolor/scalable/apps"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-arcmenu.svg" "${AIROOTFS_DIR}/usr/share/icons/hicolor/scalable/apps/sinergia-arcmenu.svg"
+fi
+
+if [[ -f "${SNAPSHOT_DIR}/airootfs-assets/sinergia-arcmenu-symbolic.svg" ]]; then
+    install -d -m 0755 "${AIROOTFS_DIR}/usr/share/icons/hicolor/scalable/apps"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/sinergia-arcmenu-symbolic.svg" "${AIROOTFS_DIR}/usr/share/icons/hicolor/scalable/apps/sinergia-arcmenu-symbolic.svg"
+fi
