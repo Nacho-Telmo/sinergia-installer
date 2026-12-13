@@ -19,7 +19,7 @@ MOUNT_OPTIONS = [
 ]
 FS_OPTIONS = [
     ("Mantener actual", "keep"), ("ext4", "ext4"), ("BTRFS", "btrfs"),
-    ("XFS", "xfs"), ("FAT32 (vfat)", "vfat"), ("swap", "swap"),
+    ("FAT32 (vfat)", "vfat"), ("swap", "swap"),
 ]
 
 class PartitionsPage(QWidget):
@@ -125,7 +125,6 @@ class PartitionsPage(QWidget):
         self.combo_fs = QComboBox()
         self.combo_fs.addItem("ext4", "ext4")
         self.combo_fs.addItem("BTRFS (@ / @home, zstd)", "btrfs")
-        self.combo_fs.addItem("XFS", "xfs")
         af.addRow("Sistema de archivos:", self.combo_fs)
 
         self.combo_disk = QComboBox()
@@ -330,7 +329,7 @@ class PartitionsPage(QWidget):
             for part in self._partitions:
                 cf = (part.fstype or "").lower()
                 lbl = f"{getattr(part, 'label', '')} {getattr(part, 'partlabel', '')}".lower()
-                if cf in ("ext4", "btrfs", "xfs", "f2fs") and not part.mountpoint and part.path not in detected_mps.values():
+                if cf in ("ext4", "btrfs", "f2fs") and not part.mountpoint and part.path not in detected_mps.values():
                     if not any(k in lbl for k in ("efi", "boot", "home", "swap")):
                         detected_mps[part.path] = "/"
                         used_mps.add("/")

@@ -38,8 +38,6 @@ def _format_fs_cmd(dev: str, fstype: str) -> tuple[str, list[str]]:
     fs = (fstype or "ext4").lower()
     if fs == "btrfs":
         return f"Formatear {dev} como BTRFS", ["mkfs.btrfs", "-f", dev]
-    if fs == "xfs":
-        return f"Formatear {dev} como XFS", ["mkfs.xfs", "-f", dev]
     if fs == "vfat":
         return f"Formatear {dev} como FAT32 (vfat)", ["mkfs.fat", "-F32", dev]
     if fs == "swap":
@@ -171,10 +169,10 @@ class InstallerEngine(QObject):
                 '  mount -t btrfs -o subvol=@cache,compress=zstd:1,noatime "$ROOT_DEV" /mnt/var/cache',
                 '  mount -t btrfs -o subvol=@snapshots,compress=zstd:1,noatime "$ROOT_DEV" /mnt/.snapshots',
                 'else',
-                f'  {("mkfs.xfs -f" if fs == "xfs" else "mkfs.ext4 -F")} "$ROOT_DEV" && udevadm settle && mkdir -p /mnt && mount -t "$FS" "$ROOT_DEV" /mnt',
+                '  mkfs.ext4 -F "$ROOT_DEV" && udevadm settle && mkdir -p /mnt && mount -t "$FS" "$ROOT_DEV" /mnt',
                 'fi',
                 'if [ -n "$EFI_DEV" ]; then mkdir -p /mnt/boot/efi && mkfs.fat -F32 "$EFI_DEV" && udevadm settle && mount -t vfat "$EFI_DEV" /mnt/boot/efi; fi',
-                'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && udevadm settle && mount -t btrfs -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; elif [ "$FS" = "xfs" ]; then mkfs.xfs -f "$HOME_DEV" && udevadm settle && mount -t xfs "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && udevadm settle && mount -t ext4 "$HOME_DEV" /mnt/home; fi; fi',
+                'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && udevadm settle && mount -t btrfs -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && udevadm settle && mount -t ext4 "$HOME_DEV" /mnt/home; fi; fi',
                 'if [ -n "$SWAP_DEV" ]; then mkswap -f "$SWAP_DEV" && swapon "$SWAP_DEV"; fi',
             ]
             plan.append((f"Formatear y montar particiones ({fs.upper()}) en /mnt", ["bash", "-c", nl.join(prep_parts) + nl]))

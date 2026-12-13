@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 class ManualPartitionAssignment:
     device: str
     mountpoint: str = ""   # "" | "/" | "/boot/efi" | "/boot" | "/home" | "swap"
-    fstype: str = "keep"     # "keep" | "ext4" | "btrfs" | "xfs" | "vfat" | "swap"
+    fstype: str = "keep"     # "keep" | "ext4" | "btrfs" | "vfat" | "swap"
     format_part: bool = False
 
 
@@ -21,7 +21,7 @@ class PartitionAssignment:
 
     root_device: str = ""
     format_root: bool = True
-    root_fs: str = "ext4"  # "ext4" | "btrfs" | "xfs"
+    root_fs: str = "ext4"  # "ext4" | "btrfs"
     efi_device: str = ""
     format_efi: bool = False
     home_device: str = ""
