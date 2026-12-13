@@ -29,10 +29,10 @@ class UserPage(QWidget):
         self.form = QFormLayout(grp)
 
         self.txt_full_name = QLineEdit()
-        self.txt_full_name.setPlaceholderText("Ej. Nacho Telmo")
+        self.txt_full_name.setPlaceholderText("Ej. Richard Stallman")
 
         self.txt_username = QLineEdit()
-        self.txt_username.setPlaceholderText("Ej. nacho (minúsculas, sin espacios)")
+        self.txt_username.setPlaceholderText("Ej. rms (minúsculas, sin espacios)")
 
         self.txt_password = QLineEdit()
         self.txt_password.setEchoMode(QLineEdit.EchoMode.Password)

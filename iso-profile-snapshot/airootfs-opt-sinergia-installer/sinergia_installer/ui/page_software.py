@@ -244,7 +244,9 @@ class SoftwarePage(QWidget):
         self.chk_gparted = QCheckBox("GParted — Editor gráfico de particiones (gparted)")
         self.chk_gnome_disks = QCheckBox("Discos (GNOME Disks) — Gestión y diagnóstico de unidades (gnome-disk-utility)")
         self.chk_flatpak = QCheckBox("Flatpak + Flathub — Soporte de aplicaciones Flatpak sin Discover (flatpak)")
-        for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak):
+        self.chk_htop = QCheckBox("htop — Monitor interactivo de procesos en terminal (htop)")
+        self.chk_btop = QCheckBox("btop — Monitor de recursos del sistema en terminal (btop)")
+        for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak, self.chk_htop, self.chk_btop):
             grp_sys_l.addWidget(w)
 
         grp_daily = QGroupBox("Contraseñas y lectura")
@@ -393,6 +395,8 @@ class SoftwarePage(QWidget):
         self.chk_gparted.setChecked("gparted" in pkgs)
         self.chk_gnome_disks.setChecked("gnome-disk-utility" in pkgs)
         self.chk_flatpak.setChecked("flatpak" in pkgs)
+        self.chk_htop.setChecked("htop" in pkgs)
+        self.chk_btop.setChecked("btop" in pkgs)
         self.chk_keepassxc.setChecked("keepassxc" in pkgs)
         self.chk_bitwarden.setChecked("bitwarden" in pkgs)
         self.chk_calibre.setChecked("calibre" in pkgs)
@@ -540,6 +544,10 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("gnome-disk-utility")
         if self.chk_flatpak.isChecked():
             pacstrap_pkgs.append("flatpak")
+        if self.chk_htop.isChecked():
+            pacstrap_pkgs.append("htop")
+        if self.chk_btop.isChecked():
+            pacstrap_pkgs.append("btop")
         if self.chk_keepassxc.isChecked():
             pacstrap_pkgs.append("keepassxc")
         if self.chk_bitwarden.isChecked():

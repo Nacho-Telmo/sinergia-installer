@@ -257,9 +257,9 @@ class InstallerEngine(QObject):
 
         if config.install_mode == "online":
             de_pkgs_map = {
-                "plasma": "plasma sddm sddm-kcm konsole dolphin htop kcalc",
-                "gnome": "gnome gdm gnome-tweaks file-roller xdg-user-dirs-gtk htop gedit gnome-browser-connector extension-manager",
-                "xfce": "xfce4 xfce4-goodies papirus-icon-theme lightdm lightdm-gtk-greeter network-manager-applet gvfs gvfs-mtp gvfs-smb xdg-user-dirs-gtk xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol htop",
+                "plasma": "plasma sddm sddm-kcm konsole dolphin kcalc",
+                "gnome": "gnome gdm gnome-tweaks file-roller xdg-user-dirs-gtk gedit gnome-browser-connector extension-manager",
+                "xfce": "xfce4 xfce4-goodies papirus-icon-theme lightdm lightdm-gtk-greeter network-manager-applet gvfs gvfs-mtp gvfs-smb xdg-user-dirs-gtk xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol",
             }
             de_pkgs = de_pkgs_map.get(config.desktop_env, de_pkgs_map["plasma"])
             selected_kernels = list(dict.fromkeys(getattr(config, "kernels", None) or ["linux"]))
