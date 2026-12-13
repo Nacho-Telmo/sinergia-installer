@@ -412,7 +412,7 @@ if [[ "${DESKTOP_ENV}" == "xfce" ]]; then
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
     <property name="ThemeName" type="string" value="Adwaita-dark"/>
-    <property name="IconThemeName" type="string" value="Vortex-Dark"/>
+    <property name="IconThemeName" type="string" value="Papirus-Dark"/>
   </property>
 </channel>
 EOF_XFCE_XSETTINGS
@@ -589,7 +589,7 @@ xml_content = f"""<?xml version="1.0" encoding="UTF-8"?>
     <value type="int" value="1"/>
     <property name="dark-mode" type="bool" value="true"/>
     <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="position" type="string" value="p=8;x=0;y=0"/>
       <property name="length" type="uint" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="icon-size" type="uint" value="20"/>
@@ -613,7 +613,7 @@ BG="/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"
 [[ -f "$BG" ]] || exit 0
 
 xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita-dark" --create -t string 2>/dev/null || true
-xfconf-query -c xsettings -p /Net/IconThemeName -s "Vortex-Dark" --create -t string 2>/dev/null || true
+xfconf-query -c xsettings -p /Net/IconThemeName -s "Papirus-Dark" --create -t string 2>/dev/null || true
 
 for _ in $(seq 1 10); do
     xfconf-query -c xfce4-desktop -l >/dev/null 2>&1 && break
@@ -1271,6 +1271,83 @@ cat >| /usr/share/icons/hicolor/scalable/apps/sinergia-arcmenu-symbolic.svg <<'E
 EOF_SINERGIA_ARCMENU_WHITE_SVG
 chmod 0644 /usr/share/icons/hicolor/scalable/apps/sinergia-arcmenu-symbolic.svg
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+
+# --- Configurar XFCE: panel inferior y tema de iconos Papirus-Dark ---
+mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+cat >| /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'EOF_XFCE_XDG_XSETTINGS'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="IconThemeName" type="string" value="Papirus-Dark"/>
+  </property>
+</channel>
+EOF_XFCE_XDG_XSETTINGS
+
+for xfce_cfg_dir in /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml /home/*/.config/xfce4/xfconf/xfce-perchannel-xml; do
+  parent_dir="$(dirname "$xfce_cfg_dir")"
+  if [ "$xfce_cfg_dir" = "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml" ] || [ -d "$parent_dir" ]; then
+    mkdir -p "$xfce_cfg_dir"
+
+    if [ -f "$xfce_cfg_dir/xsettings.xml" ]; then
+      python3 - "$xfce_cfg_dir/xsettings.xml" <<'PY_XSET'
+import sys, xml.etree.ElementTree as ET
+path = sys.argv[1]
+try:
+    tree = ET.parse(path)
+    root = tree.getroot()
+    found = False
+    for prop in root.iter("property"):
+        if prop.attrib.get("name") == "IconThemeName":
+            prop.set("value", "Papirus-Dark")
+            found = True
+    if not found:
+        net = None
+        for prop in root.iter("property"):
+            if prop.attrib.get("name") == "Net":
+                net = prop
+                break
+        if net is None:
+            net = ET.SubElement(root, "property", {"name": "Net", "type": "empty"})
+        ET.SubElement(net, "property", {"name": "IconThemeName", "type": "string", "value": "Papirus-Dark"})
+    tree.write(path, encoding="utf-8", xml_declaration=True)
+except Exception:
+    pass
+PY_XSET
+    else
+      cat >| "$xfce_cfg_dir/xsettings.xml" <<'EOF_XFCE_XSETTINGS'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="IconThemeName" type="string" value="Papirus-Dark"/>
+  </property>
+</channel>
+EOF_XFCE_XSETTINGS
+    fi
+
+    if [ -f "$xfce_cfg_dir/xfce4-panel.xml" ]; then
+      sed -i 's/p=8;x=0;y=0/p=8;x=0;y=0/g' "$xfce_cfg_dir/xfce4-panel.xml"
+    else
+      cat >| "$xfce_cfg_dir/xfce4-panel.xml" <<'EOF_XFCE_PANEL'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=8;x=0;y=0"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="size" type="uint" value="32"/>
+      <property name="length" type="uint" value="100"/>
+    </property>
+  </property>
+</channel>
+EOF_XFCE_PANEL
+    fi
+  fi
+done
+
+
+
 
 # --- Forzar icono blanco de Sinergia en ArcMenu (esquema + base dconf del sistema) ---
 for arc_schema_dir in /etc/skel/.local/share/gnome-shell/extensions/arcmenu@arcmenu.com/schemas /home/*/.local/share/gnome-shell/extensions/arcmenu@arcmenu.com/schemas; do
