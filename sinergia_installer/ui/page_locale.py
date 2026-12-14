@@ -1,5 +1,4 @@
 import os
-import re
 import subprocess
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -7,11 +6,8 @@ from PyQt6.QtWidgets import (
     QCompleter,
     QFormLayout,
     QGroupBox,
-    QHBoxLayout,
     QLabel,
-    QLineEdit,
     QMessageBox,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -143,18 +139,6 @@ def _make_searchable_combo(items: list[str]) -> QComboBox:
     return combo
 
 
-def _keymap_to_layout(keymap: str) -> str | None:
-    km = (keymap or "").strip().lower()
-    if not km:
-        return None
-    if km in ("la-latin1", "latam", "es-latam"):
-        return "latam"
-    base = km.split("-", 1)[0]
-    if re.fullmatch(r"[a-z]{2,8}", base):
-        return base
-    return None
-
-
 class LocalePage(QWidget):
     def __init__(self, config: InstallConfig) -> None:
         super().__init__()
@@ -181,51 +165,15 @@ class LocalePage(QWidget):
         form.addRow("Zona horaria:", self.combo_timezone)
         layout.addWidget(grp)
 
-        grp_test = QGroupBox("Prueba de teclado")
-        test_layout = QVBoxLayout(grp_test)
-
-        row = QHBoxLayout()
-        self.txt_keyboard_test = QLineEdit()
-        self.txt_keyboard_test.setPlaceholderText(
-            "Escribí acá para probar acentos, ñ, Ñ, @, #, $, %, &, /, ?, *, +"
-        )
-        self.btn_clear_test = QPushButton("Limpiar")
-        self.btn_clear_test.clicked.connect(self.txt_keyboard_test.clear)
-        row.addWidget(self.txt_keyboard_test)
-        row.addWidget(self.btn_clear_test)
-        test_layout.addLayout(row)
-
-        self.lbl_kbd_status = QLabel("Escribí en el cuadro para comprobar tu teclado.")
-        self.lbl_kbd_status.setWordWrap(True)
-        test_layout.addWidget(self.lbl_kbd_status)
-        layout.addWidget(grp_test)
-
-        self.combo_keymap.currentTextChanged.connect(self._on_keymap_changed)
-
         self.lbl_error = QLabel("")
         self.lbl_error.setStyleSheet("color: #c62828;")
         layout.addWidget(self.lbl_error)
         layout.addStretch()
 
-    def _on_keymap_changed(self, text: str) -> None:
-        layout_code = _keymap_to_layout(text)
-        if layout_code and os.environ.get("DISPLAY"):
-            try:
-                subprocess.run(
-                    ["setxkbmap", layout_code],
-                    capture_output=True,
-                    text=True,
-                    timeout=3,
-                )
-            except Exception:
-                pass
-        self.lbl_kbd_status.setText("Escribí en el cuadro para comprobar tu teclado.")
-
     def _load_defaults(self) -> None:
         self.combo_locale.setCurrentText(self.config.locale)
         self.combo_keymap.setCurrentText(self.config.keymap)
         self.combo_timezone.setCurrentText(self.config.timezone)
-        self._on_keymap_changed(self.combo_keymap.currentText())
 
     def save_and_validate(self) -> bool:
         locale = self.combo_locale.currentText().strip()
