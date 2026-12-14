@@ -883,35 +883,25 @@ cat <<'EOS' > /etc/xdg/fastfetch/config.jsonc
     }
   },
   "modules": [
-    "title",
-    "separator",
     "os",
-    "host",
     "kernel",
     "uptime",
     "packages",
     "shell",
-    "display",
+    {
+      "type": "display",
+      "compactType": "original",
+      "key": "Resolution"
+    },
     "de",
     "wm",
     "wmtheme",
     "theme",
     "icons",
-    "font",
-    "cursor",
     "terminal",
-    "terminalfont",
     "cpu",
     "gpu",
-    "memory",
-    "swap",
-    "disk",
-    "localip",
-    "battery",
-    "poweradapter",
-    "locale",
-    "break",
-    "colors"
+    "memory"
   ]
 }
 EOS
