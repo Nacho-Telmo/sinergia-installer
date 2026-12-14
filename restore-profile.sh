@@ -118,6 +118,14 @@ for u in systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-
 ln -sf /dev/null "${AIROOTFS_DIR}/etc/systemd/system/${u}"
 done
 
+SNAP_INSTALLER_DIR="${SNAPSHOT_DIR}/airootfs-opt-sinergia-installer/sinergia_installer"
+if [[ -d "${SNAP_INSTALLER_DIR}" ]]; then
+    log "Sincronizando sinergia_installer/ hacia ${SNAP_INSTALLER_DIR}..."
+    rsync -a --delete \
+        --exclude='__pycache__/' \
+        --exclude='*.pyc' \
+        "${REPO_DIR}/sinergia_installer/" "${SNAP_INSTALLER_DIR}/"
+fi
 log "Copiando sinergia-installer a ${AIROOTFS_DIR}/opt/sinergia-installer..."
 INSTALLER_DEST="${AIROOTFS_DIR}/opt/sinergia-installer"
 rm -rf "${INSTALLER_DEST}"

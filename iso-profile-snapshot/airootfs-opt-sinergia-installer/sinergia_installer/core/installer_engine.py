@@ -2,6 +2,35 @@ from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 from sinergia_installer.models.install_config import InstallConfig, ManualPartitionAssignment
 
 
+def _hunspell_pkg_for_locale(locale_str: str | None) -> str | None:
+    code = (locale_str or "es_AR.UTF-8").split(".")[0].strip()
+    if not code:
+        return None
+    mapping = {
+        "es_AR": "hunspell-es_ar",
+        "es_ES": "hunspell-es_es",
+        "es_MX": "hunspell-es_mx",
+        "es_CL": "hunspell-es_cl",
+        "es_CO": "hunspell-es_co",
+        "es_UY": "hunspell-es_uy",
+        "es_PE": "hunspell-es_pe",
+        "en_US": "hunspell-en_us",
+        "en_GB": "hunspell-en_gb",
+        "pt_BR": "hunspell-pt_br",
+        "fr_FR": "hunspell-fr",
+        "de_DE": "hunspell-de",
+        "it_IT": "hunspell-it",
+    }
+    if code in mapping:
+        return mapping[code]
+    if code.startswith("es_"):
+        return "hunspell-es_ar"
+    parts = code.split("_")
+    if len(parts) == 2:
+        return f"hunspell-{parts[0].lower()}_{parts[1].lower()}"
+    return None
+
+
 def build_chroot_env(config: InstallConfig) -> dict[str, str]:
     root_pw = config.password if config.same_password_for_root else config.root_password
     return {
@@ -144,7 +173,7 @@ class InstallerEngine(QObject):
         nl = chr(10)
 
         if is_auto:
-            plan.append((f"Particionar automáticamente {pr.target_disk} (GPT)", ["bash", "-c", self._auto_partition_script(config)]))
+            plan.append(("Preparando el disco...", ["bash", "-c", self._auto_partition_script(config)]))
             prep_parts = [
                 "set -euo pipefail",
                 'ROOT_DEV="$(cat /run/sinergia-auto/root_dev)"',
@@ -153,7 +182,7 @@ class InstallerEngine(QObject):
                 'SWAP_DEV="$(cat /run/sinergia-auto/swap_dev)"',
                 f'FS="{fs}"',
                 'if [ "$FS" = "btrfs" ]; then',
-                                '  wipefs -af "$ROOT_DEV" 2>/dev/null || true',
+                '  wipefs -af "$ROOT_DEV" 2>/dev/null || true',
                 '  mkfs.btrfs -f "$ROOT_DEV" && udevadm settle',
                 '  mkdir -p /mnt_btrfs && mount -t btrfs -o subvolid=5 "$ROOT_DEV" /mnt_btrfs',
                 '  btrfs subvolume create /mnt_btrfs/@',
@@ -175,7 +204,7 @@ class InstallerEngine(QObject):
                 'if [ -n "$HOME_DEV" ]; then mkdir -p /mnt/home; if [ "$FS" = "btrfs" ]; then mkfs.btrfs -f "$HOME_DEV" && udevadm settle && mount -t btrfs -o compress=zstd:1,noatime "$HOME_DEV" /mnt/home; else mkfs.ext4 -F "$HOME_DEV" && udevadm settle && mount -t ext4 "$HOME_DEV" /mnt/home; fi; fi',
                 'if [ -n "$SWAP_DEV" ]; then mkswap -f "$SWAP_DEV" && swapon "$SWAP_DEV"; fi',
             ]
-            plan.append((f"Formatear y montar particiones ({fs.upper()}) en /mnt", ["bash", "-c", nl.join(prep_parts) + nl]))
+            plan.append(("Preparando las particiones...", ["bash", "-c", nl.join(prep_parts) + nl]))
         else:
             entries = self._effective_manual_entries(pr)
             root_entry = next((e for e in entries if e.mountpoint == "/"), None)
@@ -205,7 +234,7 @@ class InstallerEngine(QObject):
                         f'mount -t btrfs -o subvol=@cache,compress=zstd:1,noatime "{r_dev}" /mnt/var/cache',
                         f'mount -t btrfs -o subvol=@snapshots,compress=zstd:1,noatime "{r_dev}" /mnt/.snapshots',
                     ]
-                    plan.append((f"Crear subvolúmenes BTRFS y montar raíz {r_dev} en /mnt", ["bash", "-c", nl.join(b_parts) + nl]))
+                    plan.append(("Preparando el sistema de archivos...", ["bash", "-c", nl.join(b_parts) + nl]))
                 else:
                     mount_root_script = (
                         "set -euo pipefail\n"
@@ -218,7 +247,7 @@ class InstallerEngine(QObject):
                         '  mount "$DEV" /mnt\n'
                         'fi\n'
                     )
-                    plan.append((f"Montar raíz {r_dev} en /mnt", ["bash", "-c", mount_root_script]))
+                    plan.append(("Preparando el sistema de archivos...", ["bash", "-c", mount_root_script]))
 
             for e in entries:
                 if e.mountpoint in ("/", "swap"):
@@ -237,11 +266,11 @@ class InstallerEngine(QObject):
                     'fi\n'
                     f'mount {fs_flag}{opts}"{e.device}" "{target_mp}"\n'
                 )
-                plan.append((f"Montar {e.device} en {target_mp}", ["bash", "-c", mount_script]))
+                plan.append(("Preparando particiones adicionales...", ["bash", "-c", mount_script]))
 
             for e in entries:
                 if e.mountpoint == "swap":
-                    plan.append((f"Activar swap ({e.device})", ["swapon", e.device]))
+                    plan.append(("Activando memoria de intercambio...", ["swapon", e.device]))
 
         sfs_cmd = "set -e; SFS=/run/archiso/bootmnt/arch/x86_64/airootfs.sfs; [ -f \"$SFS\" ] || SFS=$(find /run/archiso -name airootfs.sfs 2>/dev/null | head -n 1); if [ -n \"$SFS\" ] && [ -f \"$SFS\" ] && command -v unsquashfs >/dev/null 2>&1; then unsquashfs -f -d /mnt \"$SFS\"; else rsync -aAX --exclude=/dev/* --exclude=/proc/* --exclude=/sys/* --exclude=/tmp/* --exclude=/run/* --exclude=/mnt/* --exclude=/media/* --exclude=/var/tmp/* --exclude=/var/cache/pacman/pkg/* --exclude=/lost+found / /mnt/; fi"
         krn_cmd = 'set -e; KRN=/run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-linux; [ -f "$KRN" ] || KRN=$(find /run/archiso -name "vmlinuz*" 2>/dev/null | head -n 1); [ -f "$KRN" ] || [ ! -f /boot/vmlinuz-linux ] || KRN=/boot/vmlinuz-linux; mkdir -p /mnt/boot && cp "$KRN" /mnt/boot/vmlinuz-linux'
@@ -268,7 +297,7 @@ class InstallerEngine(QObject):
             kernel_pkgs = " ".join(dict.fromkeys(kernel_pkgs_list))
             base_pkgs = (
                 f"base {kernel_pkgs} linux-firmware networkmanager grub efibootmgr sudo "
-                "pipewire pipewire-pulse wireplumber os-prober ntfs-3g base-devel "
+                "pipewire pipewire-pulse wireplumber os-prober ntfs-3g btrfs-progs base-devel "
                 "fastfetch git nano less man-db xdg-user-dirs xdg-utils powerline-fonts"
             )
             prep_online_cmd = (
@@ -312,25 +341,25 @@ class InstallerEngine(QObject):
                 "[ -d /usr/share/plasma/look-and-feel/org.sinergia.desktop ] && cp -a /usr/share/plasma/look-and-feel/org.sinergia.desktop /mnt/usr/share/plasma/look-and-feel/ || true; "
                 "rm -f /mnt/etc/sddm.conf.d/autologin.conf"
             )
-            plan.append(("Preparar repositorios y llaveros en /mnt (modo Online)", ["bash", "-c", prep_online_cmd]))
-            plan.append((f"Descargar e instalar base + {config.desktop_env.upper()} con pacstrap", ["bash", "-c", pacstrap_cmd]))
-            plan.append(("Generar /mnt/etc/fstab", ["bash", "-c", fstab_cmd]))
-            plan.append(("Copiar scripts e identidad de Sinergia a /mnt", ["bash", "-c", assets_sync_cmd]))
-            plan.append(("Asignar permisos de ejecución al script de post-instalación", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
+            plan.append(("Preparando la instalación...", ["bash", "-c", prep_online_cmd]))
+            plan.append((f"Instalando base + {config.desktop_env.upper()}...", ["bash", "-c", pacstrap_cmd]))
+            plan.append(("Configurando particiones del sistema...", ["bash", "-c", fstab_cmd]))
+            plan.append(("Aplicando identidad de Sinergia Linux...", ["bash", "-c", assets_sync_cmd]))
+            plan.append(("Preparando configuración final...", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
         else:
             sfs_cmd = 'set -e; SFS=/run/archiso/bootmnt/arch/x86_64/airootfs.sfs; [ -f "$SFS" ] || SFS=$(find /run/archiso -name airootfs.sfs 2>/dev/null | head -n 1); if [ -n "$SFS" ] && [ -f "$SFS" ] && command -v unsquashfs >/dev/null 2>&1; then unsquashfs -f -d /mnt "$SFS"; else rsync -aAX --exclude=/dev/* --exclude=/proc/* --exclude=/sys/* --exclude=/tmp/* --exclude=/run/* --exclude=/mnt/* --exclude=/media/* --exclude=/var/tmp/* --exclude=/var/cache/pacman/pkg/* --exclude=/lost+found / /mnt/; fi'
             krn_cmd = 'set -e; KRN=/run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-linux; [ -f "$KRN" ] || KRN=$(find /run/archiso -name "vmlinuz*" 2>/dev/null | head -n 1); [ -f "$KRN" ] || [ ! -f /boot/vmlinuz-linux ] || KRN=/boot/vmlinuz-linux; mkdir -p /mnt/boot && cp "$KRN" /mnt/boot/vmlinuz-linux'
-            plan.append(("Desplegar sistema base en /mnt", ["bash", "-c", sfs_cmd]))
-            plan.append(("Copiar kernel vmlinuz-linux a /mnt/boot", ["bash", "-c", krn_cmd]))
-            plan.append(("Generar /mnt/etc/fstab", ["bash", "-c", fstab_cmd]))
-            plan.append(("Copiar llaveros y claves locales desde el Live a /mnt", ["bash", "-c", keyrings_cmd]))
-            plan.append(("Habilitar repositorio [multilib] en /mnt/etc/pacman.conf", ["bash", "-c", ml_cmd]))
-            plan.append(("Desactivar autologin del Live en SDDM destino", ["rm", "-f", "/mnt/etc/sddm.conf.d/autologin.conf"]))
-            plan.append(("Asignar permisos de ejecución al script de post-instalación", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
+            plan.append((f"Instalando base + {config.desktop_env.upper()}...", ["bash", "-c", sfs_cmd]))
+            plan.append(("Instalando núcleo del sistema...", ["bash", "-c", krn_cmd]))
+            plan.append(("Configurando particiones del sistema...", ["bash", "-c", fstab_cmd]))
+            plan.append(("Configurando claves de seguridad...", ["bash", "-c", keyrings_cmd]))
+            plan.append(("Configurando repositorios...", ["bash", "-c", ml_cmd]))
+            plan.append(("Configurando inicio de sesión...", ["rm", "-f", "/mnt/etc/sddm.conf.d/autologin.conf"]))
+            plan.append(("Preparando configuración final...", ["chmod", "0755", "/mnt/usr/local/bin/sinergia-post-install.sh"]))
         env_vars = [f"{k}={v}" for k, v in build_chroot_env(config).items()]
-        plan.append(("Configurar zona horaria, usuario y bootloader en /mnt", ["arch-chroot", "/mnt", "env", *env_vars, "bash", "/usr/local/bin/sinergia-post-install.sh"]))
-        plan.append(("Sincronizar escrituras en disco", ["sync"]))
-        plan.append(("Desmontar /mnt limpiamente", ["umount", "-R", "/mnt"]))
+        plan.append(("Configurando usuario, zona horaria y arranque...", ["arch-chroot", "/mnt", "env", *env_vars, "bash", "/usr/local/bin/sinergia-post-install.sh"]))
+        plan.append(("Guardando cambios en el disco...", ["sync"]))
+        plan.append(("Finalizando instalación...", ["umount", "-R", "/mnt"]))
         return plan
 
     def _run_next_real_step(self) -> None:

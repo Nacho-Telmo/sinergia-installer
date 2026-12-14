@@ -15,6 +15,7 @@ class SoftwarePage(QWidget):
         super().__init__()
         self.config = config
         self._build_ui()
+        self._connect_size_signals()
         self.sync_from_config()
 
     def _i18n_suffix(self) -> str | None:
@@ -37,6 +38,30 @@ class SoftwarePage(QWidget):
         if loc.startswith("es_"):
             return "es-es"
         return loc.split("_")[0].lower()
+
+    def _libreoffice_lang_pkg(self) -> str | None:
+        code = (self.config.locale or "es_AR.UTF-8").split(".")[0].strip()
+        if not code or code.startswith("en_"):
+            return None
+        mapping = {
+            "es_AR": "libreoffice-fresh-es",
+            "es_ES": "libreoffice-fresh-es",
+            "es_MX": "libreoffice-fresh-es",
+            "es_CL": "libreoffice-fresh-es",
+            "es_CO": "libreoffice-fresh-es",
+            "es_UY": "libreoffice-fresh-es",
+            "es_PE": "libreoffice-fresh-es",
+            "pt_BR": "libreoffice-fresh-pt-br",
+            "pt_PT": "libreoffice-fresh-pt",
+            "fr_FR": "libreoffice-fresh-fr",
+            "de_DE": "libreoffice-fresh-de",
+            "it_IT": "libreoffice-fresh-it",
+        }
+        if code in mapping:
+            return mapping[code]
+        if code.startswith("es_"):
+            return "libreoffice-fresh-es"
+        return f"libreoffice-fresh-{code.split('_')[0].lower()}"
 
     def _firefox_pkgs_and_label(self) -> tuple[list[str], str]:
         suffix = self._i18n_suffix()
@@ -88,6 +113,10 @@ class SoftwarePage(QWidget):
         )
         lbl_sub.setWordWrap(True)
         layout.addWidget(lbl_sub)
+
+        self.lbl_size_estimate = QLabel("")
+        self.lbl_size_estimate.setWordWrap(True)
+        layout.addWidget(self.lbl_size_estimate)
 
         self.tabs = QTabWidget()
 
@@ -157,8 +186,10 @@ class SoftwarePage(QWidget):
         self.chk_onlyoffice = QCheckBox(
             "ONLYOFFICE Desktop Editors — onlyoffice-bin (post-instalación / chaotic-aur)"
         )
+        lo_lang = self._libreoffice_lang_pkg()
+        lo_desc = f"libreoffice-fresh, {lo_lang}" if lo_lang else "libreoffice-fresh"
         self.chk_libreoffice = QCheckBox(
-            "LibreOffice Fresh + español — libreoffice-fresh, libreoffice-fresh-es"
+            f"LibreOffice Fresh — {lo_desc}"
         )
         self.chk_pdf_viewer = QCheckBox("")
         self.chk_thunderbird = QCheckBox("")
@@ -280,7 +311,7 @@ class SoftwarePage(QWidget):
             "Fuentes base de compatibilidad Office — ttf-liberation, noto-fonts-emoji (repositorio extra)"
         )
         self.chk_win_fonts = QCheckBox(
-            "Fuentes de compatibilidad Windows — ttf-ms-win11-auto (post-instalación / chaotic-aur)"
+            "Fuentes Core de Microsoft — Arial, Times New Roman, Verdana y más (ttf-ms-fonts)"
         )
         self.chk_rustdesk = QCheckBox(
             "RustDesk — Escritorio remoto open source (rustdesk-bin, post-instalación / chaotic-aur)"
@@ -408,9 +439,90 @@ class SoftwarePage(QWidget):
             or any(p in pkgs for p in ("ark", "file-roller", "p7zip", "unrar", "unzip"))
         )
         self.chk_office_fonts.setChecked("ttf-liberation" in pkgs or "noto-fonts-emoji" in pkgs)
-        self.chk_win_fonts.setChecked("ttf-ms-win11-auto" in pkgs)
+        self.chk_win_fonts.setChecked("ttf-ms-fonts" in pkgs)
         self.chk_rustdesk.setChecked("rustdesk-bin" in pkgs)
         self.chk_remmina.setChecked("remmina" in pkgs or "freerdp" in pkgs)
+
+
+        self._update_size_estimate()
+
+    def _desktop_base_mib(self) -> int:
+        de = (self.config.desktop_env or "plasma").lower()
+        return {
+            "plasma": 1950,
+            "gnome": 1850,
+            "xfce": 1250,
+        }.get(de, 1600)
+
+    def _selected_optional_mib(self) -> int:
+        weights = [
+            (getattr(self, "chk_bluetooth", None), 90),
+            (getattr(self, "chk_printing", None), 120),
+            (getattr(self, "chk_hplip", None), 260),
+            (getattr(self, "chk_scanner", None), 85),
+            (getattr(self, "chk_firewall", None), 25),
+            (getattr(self, "chk_firefox", None), 260),
+            (getattr(self, "chk_chromium", None), 320),
+            (getattr(self, "chk_brave", None), 350),
+            (getattr(self, "chk_thunderbird", None), 220),
+            (getattr(self, "chk_libreoffice", None), 680),
+            (getattr(self, "chk_onlyoffice", None), 780),
+            (getattr(self, "chk_discord", None), 240),
+            (getattr(self, "chk_telegram", None), 120),
+            (getattr(self, "chk_steam", None), 950),
+            (getattr(self, "chk_lutris", None), 250),
+            (getattr(self, "chk_heroic", None), 240),
+            (getattr(self, "chk_gamemode", None), 20),
+            (getattr(self, "chk_mangohud", None), 35),
+            (getattr(self, "chk_vlc", None), 160),
+            (getattr(self, "chk_haruna", None), 90),
+            (getattr(self, "chk_qbittorrent", None), 45),
+            (getattr(self, "chk_transmission", None), 35),
+            (getattr(self, "chk_fragments", None), 30),
+            (getattr(self, "chk_gimp", None), 240),
+            (getattr(self, "chk_inkscape", None), 180),
+            (getattr(self, "chk_krita", None), 260),
+            (getattr(self, "chk_obs", None), 220),
+            (getattr(self, "chk_kdenlive", None), 340),
+            (getattr(self, "chk_blender", None), 650),
+            (getattr(self, "chk_bleachbit", None), 15),
+            (getattr(self, "chk_gparted", None), 45),
+            (getattr(self, "chk_gnome_disks", None), 35),
+            (getattr(self, "chk_flatpak", None), 80),
+            (getattr(self, "chk_htop", None), 5),
+            (getattr(self, "chk_btop", None), 15),
+            (getattr(self, "chk_keepassxc", None), 55),
+            (getattr(self, "chk_bitwarden", None), 230),
+            (getattr(self, "chk_calibre", None), 320),
+            (getattr(self, "chk_obsidian", None), 250),
+            (getattr(self, "chk_joplin", None), 260),
+            (getattr(self, "chk_archive", None), 65),
+            (getattr(self, "chk_office_fonts", None), 140),
+            (getattr(self, "chk_win_fonts", None), 180),
+            (getattr(self, "chk_rustdesk", None), 95),
+            (getattr(self, "chk_remmina", None), 75),
+        ]
+        total = 0
+        for chk, mib in weights:
+            if chk is not None and chk.isChecked():
+                total += mib
+        return total
+
+    def _update_size_estimate(self) -> None:
+        if not hasattr(self, "lbl_size_estimate"):
+            return
+        total_mib = self._desktop_base_mib() + self._selected_optional_mib()
+        dl_gib = (total_mib * 0.72) / 1024.0
+        inst_gib = (total_mib * 1.35) / 1024.0
+        self.lbl_size_estimate.setText(
+            f"<b>Estimación orientativa:</b> ~{dl_gib:.1f} GiB de descarga aprox. · "
+            f"~{inst_gib:.1f} GiB en disco instalado (varía según espejos, versiones y caché)."
+        )
+
+    def _connect_size_signals(self) -> None:
+        for attr, val in self.__dict__.items():
+            if isinstance(val, QCheckBox):
+                val.toggled.connect(self._update_size_estimate)
 
     def save_and_validate(self) -> bool:
         de = self.config.desktop_env
@@ -481,7 +593,26 @@ class SoftwarePage(QWidget):
         if self.chk_onlyoffice.isChecked():
             post_pkgs.append("onlyoffice-bin")
         if self.chk_libreoffice.isChecked():
-            pacstrap_pkgs.extend(["libreoffice-fresh", "libreoffice-fresh-es"])
+            pacstrap_pkgs.append("libreoffice-fresh")
+            lo_lang = self._libreoffice_lang_pkg()
+            if lo_lang and lo_lang not in pacstrap_pkgs:
+                pacstrap_pkgs.append(lo_lang)
+            loc = (self.config.locale or "es_AR.UTF-8").split(".")[0].strip()
+            h_map = {
+                "es_AR": "hunspell-es_ar",
+                "es_ES": "hunspell-es_es",
+                "es_MX": "hunspell-es_mx",
+                "es_CL": "hunspell-es_cl",
+                "es_CO": "hunspell-es_co",
+                "es_UY": "hunspell-es_uy",
+                "es_PE": "hunspell-es_pe",
+                "en_US": "hunspell-en_us",
+                "en_GB": "hunspell-en_gb",
+                "pt_BR": "hunspell-pt_br",
+            }
+            h_pkg = h_map.get(loc, "hunspell-es_ar" if loc.startswith("es_") else None)
+            if h_pkg and h_pkg not in pacstrap_pkgs:
+                pacstrap_pkgs.append(h_pkg)
         if self.chk_pdf_viewer.isChecked():
             pacstrap_pkgs.append(pdf_pkg)
         if self.chk_thunderbird.isChecked():
@@ -565,7 +696,7 @@ class SoftwarePage(QWidget):
         if self.chk_office_fonts.isChecked():
             pacstrap_pkgs.extend(["ttf-liberation", "noto-fonts-emoji"])
         if self.chk_win_fonts.isChecked():
-            post_pkgs.append("ttf-ms-win11-auto")
+            post_pkgs.append("ttf-ms-fonts")
         if self.chk_rustdesk.isChecked():
             post_pkgs.append("rustdesk-bin")
         if self.chk_remmina.isChecked():
