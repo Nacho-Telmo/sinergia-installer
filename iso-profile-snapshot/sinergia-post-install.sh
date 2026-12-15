@@ -238,7 +238,27 @@ if [[ -n "${POST_EXTRA_PKGS:-}" ]]; then
         echo "==> Instalando paquetes adicionales seleccionados: ${_post_pkgs[*]}"
         for _pkg in "${_post_pkgs[@]}"; do
             if pacman -Si "$_pkg" >/dev/null 2>&1; then
-                pacman -S --noconfirm --needed "$_pkg" || echo "Aviso: falló la instalación de $_pkg"
+                if pacman -S --noconfirm --needed "$_pkg"; then
+                    if [[ "$_pkg" == "balena-etcher" ]]; then
+                        _etcher_bin=""
+                        for _cand in /usr/lib/balena-etcher/balena-etcher /usr/bin/balena-etcher /opt/balenaEtcher/balena-etcher; do
+                            if [[ -x "$_cand" && "$_cand" != "/usr/local/bin/balena-etcher" ]]; then
+                                _etcher_bin="$_cand"
+                                break
+                            fi
+                        done
+                        if [[ -n "$_etcher_bin" ]]; then
+                            cat >| /usr/local/bin/balena-etcher <<EOF_ETCHER
+#!/usr/bin/env bash
+exec "${_etcher_bin}" --ozone-platform=x11 --disable-gpu "\$@"
+EOF_ETCHER
+                            chmod 0755 /usr/local/bin/balena-etcher
+                            echo "==> Wrapper XWayland/GPU configurado en /usr/local/bin/balena-etcher"
+                        fi
+                    fi
+                else
+                    echo "Aviso: falló la instalación de $_pkg"
+                fi
             else
                 echo "Aviso: paquete '$_pkg' no encontrado en los repositorios sincronizados"
             fi

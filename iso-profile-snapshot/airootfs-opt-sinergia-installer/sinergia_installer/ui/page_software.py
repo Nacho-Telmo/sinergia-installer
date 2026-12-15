@@ -252,12 +252,16 @@ class SoftwarePage(QWidget):
         self.chk_obs = QCheckBox("OBS Studio — Grabación y streaming (obs-studio)")
         self.chk_kdenlive = QCheckBox("Kdenlive — Edición de video (kdenlive)")
         self.chk_blender = QCheckBox("Blender — Modelado 3D y animación (blender)")
+        self.chk_koko = QCheckBox("Koko — Visor de imágenes y galería para KDE Plasma (koko)")
+        self.chk_gwenview = QCheckBox("Gwenview — Visor rápido de imágenes para KDE Plasma (gwenview)")
         for w in (
             self.chk_gimp,
             self.chk_inkscape,
             self.chk_krita,
             self.chk_obs,
             self.chk_kdenlive,
+            self.chk_koko,
+            self.chk_gwenview,
             self.chk_blender,
         ):
             grp_gfx_l.addWidget(w)
@@ -277,7 +281,9 @@ class SoftwarePage(QWidget):
         self.chk_flatpak = QCheckBox("Flatpak + Flathub — Soporte de aplicaciones Flatpak sin Discover (flatpak)")
         self.chk_htop = QCheckBox("htop — Monitor interactivo de procesos en terminal (htop)")
         self.chk_btop = QCheckBox("btop — Monitor de recursos del sistema en terminal (btop)")
-        for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak, self.chk_htop, self.chk_btop):
+        self.chk_ventoy = QCheckBox("Ventoy — Unidades USB booteables multiboot (ventoy-bin, post-instalación / chaotic-aur)")
+        self.chk_etcher = QCheckBox("balenaEtcher — Grabador de imágenes ISO y SD (balena-etcher, post-instalación / chaotic-aur)")
+        for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak, self.chk_htop, self.chk_btop, self.chk_ventoy, self.chk_etcher):
             grp_sys_l.addWidget(w)
 
         grp_daily = QGroupBox("Contraseñas y lectura")
@@ -371,6 +377,11 @@ class SoftwarePage(QWidget):
         is_gnome = self.config.desktop_env == "gnome"
         self.chk_fragments.setVisible(is_gnome)
         self.chk_fragments.setEnabled(is_gnome)
+        is_plasma = self.config.desktop_env == "plasma"
+        self.chk_koko.setVisible(is_plasma)
+        self.chk_koko.setEnabled(is_plasma)
+        self.chk_gwenview.setVisible(is_plasma)
+        self.chk_gwenview.setEnabled(is_plasma)
 
         pkgs = set(self.config.extra_packages) | set(self.config.post_packages)
         selected_kernels = set(getattr(self.config, "kernels", None) or ["linux"])
@@ -407,6 +418,8 @@ class SoftwarePage(QWidget):
         self.chk_obs.setChecked("obs-studio" in pkgs)
         self.chk_kdenlive.setChecked("kdenlive" in pkgs)
         self.chk_blender.setChecked("blender" in pkgs)
+        self.chk_koko.setChecked("koko" in pkgs)
+        self.chk_gwenview.setChecked("gwenview" in pkgs)
 
         self.chk_steam.setChecked("steam" in pkgs)
         self.chk_lutris.setChecked("lutris" in pkgs)
@@ -428,6 +441,8 @@ class SoftwarePage(QWidget):
         self.chk_flatpak.setChecked("flatpak" in pkgs)
         self.chk_htop.setChecked("htop" in pkgs)
         self.chk_btop.setChecked("btop" in pkgs)
+        self.chk_ventoy.setChecked("ventoy-bin" in pkgs)
+        self.chk_etcher.setChecked("balena-etcher" in pkgs)
         self.chk_keepassxc.setChecked("keepassxc" in pkgs)
         self.chk_bitwarden.setChecked("bitwarden" in pkgs)
         self.chk_calibre.setChecked("calibre" in pkgs)
@@ -639,6 +654,11 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("kdenlive")
         if self.chk_blender.isChecked():
             pacstrap_pkgs.append("blender")
+        if de == "plasma":
+            if self.chk_koko.isChecked():
+                pacstrap_pkgs.append("koko")
+            if self.chk_gwenview.isChecked():
+                pacstrap_pkgs.append("gwenview")
 
         # Gamer
         if self.chk_steam.isChecked():
@@ -679,6 +699,10 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("htop")
         if self.chk_btop.isChecked():
             pacstrap_pkgs.append("btop")
+        if self.chk_ventoy.isChecked():
+            post_pkgs.append("ventoy-bin")
+        if self.chk_etcher.isChecked():
+            post_pkgs.append("balena-etcher")
         if self.chk_keepassxc.isChecked():
             pacstrap_pkgs.append("keepassxc")
         if self.chk_bitwarden.isChecked():
