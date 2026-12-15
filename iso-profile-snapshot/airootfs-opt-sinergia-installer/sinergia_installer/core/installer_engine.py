@@ -298,7 +298,7 @@ class InstallerEngine(QObject):
             base_pkgs = (
                 f"base {kernel_pkgs} linux-firmware networkmanager grub efibootmgr sudo "
                 "pipewire pipewire-pulse wireplumber os-prober ntfs-3g btrfs-progs base-devel "
-                "fastfetch git nano less man-db xdg-user-dirs xdg-utils powerline-fonts"
+                "fastfetch openssh git nano less man-db xdg-user-dirs xdg-utils powerline-fonts"
             )
             prep_online_cmd = (
                 "set -e; "
