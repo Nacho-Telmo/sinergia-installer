@@ -217,7 +217,7 @@ class SoftwarePage(QWidget):
         self.chk_zapzap = QCheckBox("ZapZap (WhatsApp) — zapzap (post-instalación)")
         self.chk_signal = QCheckBox("Signal Desktop — signal-desktop (repositorio extra)")
         self.chk_zoom = QCheckBox("Zoom — zoom (post-instalación)")
-        self.chk_jitsi = QCheckBox("Jitsi Meet Desktop — jitsi-meet-desktop-bin (post-instalación)")
+        self.chk_jitsi = QCheckBox("Jitsi Meet Desktop — jitsi (chaotic-aur / post-instalación)")
         for w in (
             self.chk_telegram,
             self.chk_discord,
@@ -481,7 +481,7 @@ class SoftwarePage(QWidget):
         self.chk_zapzap.setChecked("zapzap" in pkgs)
         self.chk_signal.setChecked("signal-desktop" in pkgs)
         self.chk_zoom.setChecked("zoom" in pkgs)
-        self.chk_jitsi.setChecked("jitsi-meet-desktop-bin" in pkgs)
+        self.chk_jitsi.setChecked("jitsi" in pkgs)
 
         self.chk_gimp.setChecked("gimp" in pkgs)
         self.chk_inkscape.setChecked("inkscape" in pkgs)
@@ -742,7 +742,7 @@ class SoftwarePage(QWidget):
         if self.chk_zoom.isChecked():
             post_pkgs.append("zoom")
         if self.chk_jitsi.isChecked():
-            post_pkgs.append("jitsi-meet-desktop-bin")
+            post_pkgs.append("jitsi")
 
         # Gráficos y edición
         if self.chk_gimp.isChecked():
