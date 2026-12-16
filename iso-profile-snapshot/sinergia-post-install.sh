@@ -227,11 +227,29 @@ pacman-key --populate chaotic archlinux || true
 rm -f /var/cache/pacman/pkg/*.part /var/cache/pacman/pkg/yay-*.pkg.tar.* 2>/dev/null || true
 
 echo "==> Sincronizando bases de datos y paquetes de Sinergia..."
+SINERGIA_KEY="33986859CBA9A0329EE9321E1AA165CC95EBE1F1"
+if [[ -s /etc/pacman.d/sinergia-repo.asc ]]; then
+    pacman-key --add /etc/pacman.d/sinergia-repo.asc || true
+fi
+for s_ring in /usr/share/pacman/keyrings/sinergia.gpg /etc/pacman.d/sinergia-keyring.gpg; do
+    [[ -f "$s_ring" ]] && pacman-key --add "$s_ring" || true
+done
+pacman-key --lsign-key "${SINERGIA_KEY}" || true
+[[ -f /usr/share/pacman/keyrings/sinergia.gpg ]] && pacman-key --populate sinergia || true
+
 pacman -Syy --noconfirm || true
 pacman -S --needed --noconfirm chaotic-keyring || true
 pacman-key --populate chaotic archlinux || true
-pacman -S --needed --noconfirm sinergia-keyring || echo "Aviso: no se pudo instalar sinergia-keyring"
-pacman -S --needed --noconfirm sinergia-welcome || echo "Aviso: no se pudo instalar sinergia-welcome"
+if ! pacman -S --needed --noconfirm sinergia-keyring; then
+    echo "Aviso: reintentando sinergia-keyring tras refrescar clave ${SINERGIA_KEY}..."
+    pacman-key --lsign-key "${SINERGIA_KEY}" || true
+    pacman -Syy --noconfirm || true
+    pacman -S --needed --noconfirm sinergia-keyring || echo "Aviso: no se pudo instalar sinergia-keyring"
+fi
+if ! pacman -S --needed --noconfirm sinergia-welcome; then
+    echo "Aviso: reintentando sinergia-welcome..."
+    pacman -S --needed --noconfirm sinergia-welcome || echo "Aviso: no se pudo instalar sinergia-welcome"
+fi
 if [[ -n "${POST_EXTRA_PKGS:-}" ]]; then
     read -r -a _post_pkgs <<< "${POST_EXTRA_PKGS}"
     if (( ${#_post_pkgs[@]} > 0 )); then
@@ -1422,4 +1440,37 @@ EOF_GNOME_AUTO
         cp -f /etc/skel/.config/autostart/sinergia-enable-extensions.desktop "${u_home}/.config/autostart/sinergia-enable-extensions.desktop"
         chown -R "${u_owner}" "${u_home}/.config" 2>/dev/null || true
     done
+fi
+# ==> Configuracion automatica de virtualizacion (libvirt / VirtualBox)
+_virt_groups=()
+if command -v virsh >/dev/null 2>&1 || command -v virt-manager >/dev/null 2>&1 || pacman -Qi libvirt >/dev/null 2>&1; then
+    for _grp in libvirt kvm; do
+        if getent group "$_grp" >/dev/null 2>&1; then
+            _virt_groups+=("$_grp")
+        fi
+    done
+    if systemctl list-unit-files libvirtd.service >/dev/null 2>&1; then
+        systemctl enable libvirtd.service 2>/dev/null || true
+        echo "==> Servicio libvirtd.service habilitado"
+    fi
+fi
+
+if command -v VBoxManage >/dev/null 2>&1 || pacman -Qi virtualbox >/dev/null 2>&1; then
+    if getent group vboxusers >/dev/null 2>&1; then
+        _virt_groups+=("vboxusers")
+    fi
+    mkdir -p /etc/modules-load.d
+    cat >| /etc/modules-load.d/virtualbox.conf <<'EOF_VBOX_MOD'
+vboxdrv
+vboxnetadp
+vboxnetflt
+EOF_VBOX_MOD
+    chmod 0644 /etc/modules-load.d/virtualbox.conf
+    echo "==> Módulos de VirtualBox configurados en /etc/modules-load.d/virtualbox.conf"
+fi
+
+if (( ${#_virt_groups[@]} > 0 )) && id "${USERNAME:-}" >/dev/null 2>&1; then
+    _csv_groups="$(IFS=,; echo "${_virt_groups[*]}")"
+    usermod -aG "${_csv_groups}" "${USERNAME}"
+    echo "==> Usuario '${USERNAME}' agregado a grupos de virtualización: ${_csv_groups}"
 fi

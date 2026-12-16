@@ -119,6 +119,10 @@ class SoftwarePage(QWidget):
         layout.addWidget(self.lbl_size_estimate)
 
         self.tabs = QTabWidget()
+        self.tabs.setUsesScrollButtons(True)
+        self.tabs.setStyleSheet(
+            "QTabBar::tab { padding: 5px 8px; font-size: 11px; }"
+        )
 
         # Pestaña 1: Servicios y Hardware
         tab_hw = QWidget()
@@ -157,7 +161,7 @@ class SoftwarePage(QWidget):
         hw_layout.addWidget(grp_kernel)
 
         hw_layout.addStretch()
-        self.tabs.addTab(tab_hw, "Servicios y Hardware")
+        self.tabs.addTab(tab_hw, "Hardware")
 
         # Pestaña 2: Navegadores (todos opcionales)
         tab_br = QWidget()
@@ -210,10 +214,19 @@ class SoftwarePage(QWidget):
         grp_msg_l = QVBoxLayout(grp_msg)
         self.chk_telegram = QCheckBox("Telegram Desktop — telegram-desktop (repositorio extra)")
         self.chk_discord = QCheckBox("Discord — discord (repositorio extra)")
-        self.chk_zapzap = QCheckBox("ZapZap (WhatsApp) — zapzap (post-instalación / chaotic-aur)")
-        grp_msg_l.addWidget(self.chk_telegram)
-        grp_msg_l.addWidget(self.chk_discord)
-        grp_msg_l.addWidget(self.chk_zapzap)
+        self.chk_zapzap = QCheckBox("ZapZap (WhatsApp) — zapzap (post-instalación)")
+        self.chk_signal = QCheckBox("Signal Desktop — signal-desktop (repositorio extra)")
+        self.chk_zoom = QCheckBox("Zoom — zoom (post-instalación)")
+        self.chk_jitsi = QCheckBox("Jitsi Meet Desktop — jitsi-meet-desktop-bin (post-instalación)")
+        for w in (
+            self.chk_telegram,
+            self.chk_discord,
+            self.chk_zapzap,
+            self.chk_signal,
+            self.chk_zoom,
+            self.chk_jitsi,
+        ):
+            grp_msg_l.addWidget(w)
         msg_layout.addWidget(grp_msg)
         msg_layout.addStretch()
         self.tabs.addTab(tab_msg, "Mensajería")
@@ -238,8 +251,16 @@ class SoftwarePage(QWidget):
         grp_torrent_l.addWidget(self.chk_transmission)
         grp_torrent_l.addWidget(self.chk_fragments)
 
+        grp_audio_music = QGroupBox("Edición de audio y música")
+        grp_audio_music_l = QVBoxLayout(grp_audio_music)
+        self.chk_audacity = QCheckBox("Audacity — audacity (repositorio extra)")
+        self.chk_spotify = QCheckBox("Spotify — spotify (post-instalación)")
+        grp_audio_music_l.addWidget(self.chk_audacity)
+        grp_audio_music_l.addWidget(self.chk_spotify)
+
         mm_layout.addWidget(grp_player)
         mm_layout.addWidget(grp_torrent)
+        mm_layout.addWidget(grp_audio_music)
         mm_layout.addStretch()
         self.tabs.addTab(tab_mm, "Multimedia")
 
@@ -269,7 +290,7 @@ class SoftwarePage(QWidget):
             grp_gfx_l.addWidget(w)
         gfx_layout.addWidget(grp_gfx)
         gfx_layout.addStretch()
-        self.tabs.addTab(tab_gfx, "Gráficos y edición")
+        self.tabs.addTab(tab_gfx, "Gráficos")
 
         # Pestaña 7: Utilidades y Respaldo
         tab_util = QWidget()
@@ -314,7 +335,7 @@ class SoftwarePage(QWidget):
         util_layout.addWidget(grp_aur)
         util_layout.addWidget(grp_daily)
         util_layout.addStretch()
-        self.tabs.addTab(tab_util, "Utilidades y Respaldo")
+        self.tabs.addTab(tab_util, "Utilidades")
 
         # Pestaña 8: Productividad y Acceso
         tab_prod = QWidget()
@@ -348,7 +369,7 @@ class SoftwarePage(QWidget):
         prod_layout.addWidget(grp_notes)
         prod_layout.addWidget(grp_fonts_rem)
         prod_layout.addStretch()
-        self.tabs.addTab(tab_prod, "Productividad y Acceso")
+        self.tabs.addTab(tab_prod, "Productividad")
 
         # Pestaña 9: Gamer
         tab_gm = QWidget()
@@ -373,6 +394,35 @@ class SoftwarePage(QWidget):
         gm_layout.addWidget(grp_gm)
         gm_layout.addStretch()
         self.tabs.addTab(tab_gm, "Gamer")
+
+        # Pestaña 10: Desarrollo
+        tab_dev = QWidget()
+        dev_layout = QVBoxLayout(tab_dev)
+        grp_dev = QGroupBox("Editores y herramientas de desarrollo")
+        grp_dev_l = QVBoxLayout(grp_dev)
+        self.chk_vscode = QCheckBox("Visual Studio Code — code (repositorio extra)")
+        self.chk_meld = QCheckBox("Meld — meld (repositorio extra)")
+        grp_dev_l.addWidget(self.chk_vscode)
+        grp_dev_l.addWidget(self.chk_meld)
+        dev_layout.addWidget(grp_dev)
+        dev_layout.addStretch()
+        self.tabs.addTab(tab_dev, "Desarrollo")
+
+        # Pestaña 11: Virtualización
+        tab_virt = QWidget()
+        virt_layout = QVBoxLayout(tab_virt)
+        grp_virt = QGroupBox("Máquinas virtuales e hipervisores")
+        grp_virt_l = QVBoxLayout(grp_virt)
+        self.chk_virt_qemu = QCheckBox(
+            "QEMU / KVM + Virt-Manager — qemu-full, virt-manager, libvirt, dnsmasq, edk2-ovmf (repositorio extra)"
+        )
+        self.chk_virt_vbox = QCheckBox("VirtualBox — virtualbox, virtualbox-host-dkms (repositorio extra)")
+        self.chk_virt_boxes = QCheckBox("GNOME Boxes — gnome-boxes (repositorio extra)")
+        for w in (self.chk_virt_qemu, self.chk_virt_vbox, self.chk_virt_boxes):
+            grp_virt_l.addWidget(w)
+        virt_layout.addWidget(grp_virt)
+        virt_layout.addStretch()
+        self.tabs.addTab(tab_virt, "Virtualización")
 
         layout.addWidget(self.tabs)
 
@@ -429,6 +479,9 @@ class SoftwarePage(QWidget):
         self.chk_telegram.setChecked("telegram-desktop" in pkgs)
         self.chk_discord.setChecked("discord" in pkgs)
         self.chk_zapzap.setChecked("zapzap" in pkgs)
+        self.chk_signal.setChecked("signal-desktop" in pkgs)
+        self.chk_zoom.setChecked("zoom" in pkgs)
+        self.chk_jitsi.setChecked("jitsi-meet-desktop-bin" in pkgs)
 
         self.chk_gimp.setChecked("gimp" in pkgs)
         self.chk_inkscape.setChecked("inkscape" in pkgs)
@@ -448,11 +501,22 @@ class SoftwarePage(QWidget):
 
         self.chk_vlc.setChecked("vlc" in pkgs)
         self.chk_haruna.setChecked("haruna" in pkgs)
+        self.chk_audacity.setChecked("audacity" in pkgs)
+        self.chk_spotify.setChecked("spotify" in pkgs)
         self.chk_qbittorrent.setChecked("qbittorrent" in pkgs)
         self.chk_transmission.setChecked(
             tr_pkg in pkgs or any(p in pkgs for p in ("transmission-qt", "transmission-gtk"))
         )
         self.chk_fragments.setChecked("fragments" in pkgs)
+        self.chk_vscode.setChecked("code" in pkgs)
+        self.chk_meld.setChecked("meld" in pkgs)
+        self.chk_virt_qemu.setChecked(
+            any(p in pkgs for p in ("qemu-full", "virt-manager", "libvirt"))
+        )
+        self.chk_virt_vbox.setChecked(
+            any(p in pkgs for p in ("virtualbox", "virtualbox-host-dkms"))
+        )
+        self.chk_virt_boxes.setChecked("gnome-boxes" in pkgs)
         self.chk_bleachbit.setChecked("bleachbit" in pkgs)
         self.chk_gparted.setChecked("gparted" in pkgs)
         self.chk_gnome_disks.setChecked("gnome-disk-utility" in pkgs)
@@ -504,14 +568,24 @@ class SoftwarePage(QWidget):
             (getattr(self, "chk_libreoffice", None), 680),
             (getattr(self, "chk_onlyoffice", None), 780),
             (getattr(self, "chk_discord", None), 240),
+            (getattr(self, "chk_signal", None), 220),
+            (getattr(self, "chk_zoom", None), 260),
+            (getattr(self, "chk_jitsi", None), 220),
             (getattr(self, "chk_telegram", None), 120),
             (getattr(self, "chk_steam", None), 950),
             (getattr(self, "chk_lutris", None), 250),
             (getattr(self, "chk_heroic", None), 240),
             (getattr(self, "chk_gamemode", None), 20),
             (getattr(self, "chk_mangohud", None), 35),
+            (getattr(self, "chk_vscode", None), 420),
+            (getattr(self, "chk_meld", None), 35),
+            (getattr(self, "chk_virt_qemu", None), 1200),
+            (getattr(self, "chk_virt_vbox", None), 550),
+            (getattr(self, "chk_virt_boxes", None), 260),
             (getattr(self, "chk_vlc", None), 160),
             (getattr(self, "chk_haruna", None), 90),
+            (getattr(self, "chk_audacity", None), 80),
+            (getattr(self, "chk_spotify", None), 220),
             (getattr(self, "chk_qbittorrent", None), 45),
             (getattr(self, "chk_transmission", None), 35),
             (getattr(self, "chk_fragments", None), 30),
@@ -656,13 +730,19 @@ class SoftwarePage(QWidget):
         if self.chk_thunderbird.isChecked():
             pacstrap_pkgs.extend(tb_pkgs)
 
-        # Mensajería
+        # Mensajería y videollamadas
         if self.chk_telegram.isChecked():
             pacstrap_pkgs.append("telegram-desktop")
         if self.chk_discord.isChecked():
             pacstrap_pkgs.append("discord")
         if self.chk_zapzap.isChecked():
             post_pkgs.append("zapzap")
+        if self.chk_signal.isChecked():
+            pacstrap_pkgs.append("signal-desktop")
+        if self.chk_zoom.isChecked():
+            post_pkgs.append("zoom")
+        if self.chk_jitsi.isChecked():
+            post_pkgs.append("jitsi-meet-desktop-bin")
 
         # Gráficos y edición
         if self.chk_gimp.isChecked():
@@ -708,6 +788,24 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append(tr_pkg)
         if de == "gnome" and self.chk_fragments.isChecked():
             pacstrap_pkgs.append("fragments")
+        if self.chk_audacity.isChecked():
+            pacstrap_pkgs.append("audacity")
+        if self.chk_spotify.isChecked():
+            post_pkgs.append("spotify")
+
+        # Desarrollo
+        if self.chk_vscode.isChecked():
+            pacstrap_pkgs.append("code")
+        if self.chk_meld.isChecked():
+            pacstrap_pkgs.append("meld")
+
+        # Virtualización
+        if self.chk_virt_qemu.isChecked():
+            pacstrap_pkgs.extend(["qemu-full", "virt-manager", "libvirt", "dnsmasq", "edk2-ovmf"])
+        if self.chk_virt_vbox.isChecked():
+            pacstrap_pkgs.extend(["virtualbox", "virtualbox-host-dkms"])
+        if self.chk_virt_boxes.isChecked():
+            pacstrap_pkgs.append("gnome-boxes")
 
         # Utilidades y respaldo
         if self.chk_bleachbit.isChecked():
