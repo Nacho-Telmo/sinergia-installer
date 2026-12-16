@@ -169,11 +169,13 @@ class SoftwarePage(QWidget):
         self.chk_librewolf = QCheckBox("LibreWolf — librewolf (repositorio extra)")
         self.chk_zen = QCheckBox("Zen Browser — zen-browser-bin (post-instalación / chaotic-aur)")
         self.chk_brave = QCheckBox("Brave Browser — brave-bin (post-instalación / chaotic-aur)")
+        self.chk_vivaldi = QCheckBox("Vivaldi — Navegador personalizable basado en Chromium (vivaldi, post-instalación / chaotic-aur)")
         grp_br_l.addWidget(self.chk_firefox)
         grp_br_l.addWidget(self.chk_chromium)
         grp_br_l.addWidget(self.chk_librewolf)
         grp_br_l.addWidget(self.chk_zen)
         grp_br_l.addWidget(self.chk_brave)
+        grp_br_l.addWidget(self.chk_vivaldi)
         br_layout.addWidget(grp_br)
         br_layout.addStretch()
         self.tabs.addTab(tab_br, "Navegadores")
@@ -286,6 +288,20 @@ class SoftwarePage(QWidget):
         for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak, self.chk_htop, self.chk_btop, self.chk_ventoy, self.chk_etcher):
             grp_sys_l.addWidget(w)
 
+        grp_aur = QGroupBox("Ayudantes de AUR (chaotic-aur)")
+        grp_aur_l = QVBoxLayout(grp_aur)
+        lbl_aur_info = QLabel(
+            "Para el correcto funcionamiento de sinergia-welcome y sinergia-store "
+            "es necesario elegir al menos un helper de AUR (yay o paru)."
+        )
+        lbl_aur_info.setWordWrap(True)
+        lbl_aur_info.setStyleSheet("color: #b8c4d0; font-size: 12px;")
+        grp_aur_l.addWidget(lbl_aur_info)
+        self.chk_yay = QCheckBox("yay — Ayudante de AUR en Go (yay, post-instalación / chaotic-aur)")
+        self.chk_paru = QCheckBox("paru — Ayudante de AUR en Rust (paru, post-instalación / chaotic-aur)")
+        for w in (self.chk_yay, self.chk_paru):
+            grp_aur_l.addWidget(w)
+
         grp_daily = QGroupBox("Contraseñas y lectura")
         grp_daily_l = QVBoxLayout(grp_daily)
         self.chk_keepassxc = QCheckBox("KeePassXC — Gestor de contraseñas local y cifrado (keepassxc)")
@@ -295,6 +311,7 @@ class SoftwarePage(QWidget):
             grp_daily_l.addWidget(w)
 
         util_layout.addWidget(grp_sys)
+        util_layout.addWidget(grp_aur)
         util_layout.addWidget(grp_daily)
         util_layout.addStretch()
         self.tabs.addTab(tab_util, "Utilidades y Respaldo")
@@ -401,6 +418,7 @@ class SoftwarePage(QWidget):
         self.chk_zen.setChecked("zen-browser-bin" in pkgs)
         self.chk_brave.setChecked("brave-bin" in pkgs)
 
+        self.chk_vivaldi.setChecked("vivaldi" in pkgs)
         self.chk_onlyoffice.setChecked("onlyoffice-bin" in pkgs)
         self.chk_libreoffice.setChecked("libreoffice-fresh" in pkgs)
         self.chk_pdf_viewer.setChecked(
@@ -443,6 +461,8 @@ class SoftwarePage(QWidget):
         self.chk_btop.setChecked("btop" in pkgs)
         self.chk_ventoy.setChecked("ventoy-bin" in pkgs)
         self.chk_etcher.setChecked("balena-etcher" in pkgs)
+        self.chk_yay.setChecked("yay" in pkgs)
+        self.chk_paru.setChecked("paru" in pkgs)
         self.chk_keepassxc.setChecked("keepassxc" in pkgs)
         self.chk_bitwarden.setChecked("bitwarden" in pkgs)
         self.chk_calibre.setChecked("calibre" in pkgs)
@@ -479,6 +499,7 @@ class SoftwarePage(QWidget):
             (getattr(self, "chk_firefox", None), 260),
             (getattr(self, "chk_chromium", None), 320),
             (getattr(self, "chk_brave", None), 350),
+            (getattr(self, "chk_vivaldi", None), 360),
             (getattr(self, "chk_thunderbird", None), 220),
             (getattr(self, "chk_libreoffice", None), 680),
             (getattr(self, "chk_onlyoffice", None), 780),
@@ -603,6 +624,8 @@ class SoftwarePage(QWidget):
             post_pkgs.append("zen-browser-bin")
         if self.chk_brave.isChecked():
             post_pkgs.append("brave-bin")
+        if self.chk_vivaldi.isChecked():
+            post_pkgs.append("vivaldi")
 
         # Ofimática y correo
         if self.chk_onlyoffice.isChecked():
@@ -703,6 +726,10 @@ class SoftwarePage(QWidget):
             post_pkgs.append("ventoy-bin")
         if self.chk_etcher.isChecked():
             post_pkgs.append("balena-etcher")
+        if self.chk_yay.isChecked():
+            post_pkgs.append("yay")
+        if self.chk_paru.isChecked():
+            post_pkgs.append("paru")
         if self.chk_keepassxc.isChecked():
             pacstrap_pkgs.append("keepassxc")
         if self.chk_bitwarden.isChecked():
