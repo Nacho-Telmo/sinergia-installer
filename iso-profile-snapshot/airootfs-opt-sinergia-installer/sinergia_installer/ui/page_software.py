@@ -288,7 +288,7 @@ class SoftwarePage(QWidget):
         for w in (self.chk_bleachbit, self.chk_gparted, self.chk_gnome_disks, self.chk_flatpak, self.chk_htop, self.chk_btop, self.chk_ventoy, self.chk_etcher):
             grp_sys_l.addWidget(w)
 
-        grp_aur = QGroupBox("Ayudantes de AUR (chaotic-aur)")
+        grp_aur = QGroupBox("Ayudantes de AUR")
         grp_aur_l = QVBoxLayout(grp_aur)
         lbl_aur_info = QLabel(
             "Para el correcto funcionamiento de sinergia-welcome y sinergia-store "
@@ -297,8 +297,8 @@ class SoftwarePage(QWidget):
         lbl_aur_info.setWordWrap(True)
         lbl_aur_info.setStyleSheet("color: #b8c4d0; font-size: 12px;")
         grp_aur_l.addWidget(lbl_aur_info)
-        self.chk_yay = QCheckBox("yay — Ayudante de AUR en Go (yay, post-instalación / chaotic-aur)")
-        self.chk_paru = QCheckBox("paru — Ayudante de AUR en Rust (paru, post-instalación / chaotic-aur)")
+        self.chk_yay = QCheckBox("yay — Ayudante de AUR en Go (yay, post-instalación)")
+        self.chk_paru = QCheckBox("paru — Ayudante de AUR en Rust (paru, post-instalación)")
         for w in (self.chk_yay, self.chk_paru):
             grp_aur_l.addWidget(w)
 
