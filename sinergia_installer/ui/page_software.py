@@ -249,6 +249,20 @@ class SoftwarePage(QWidget):
         grp_torrent_l.addWidget(self.chk_transmission)
         grp_torrent_l.addWidget(self.chk_fragments)
 
+        grp_audio_player = QGroupBox("Reproductores de audio")
+        grp_audio_player_l = QVBoxLayout(grp_audio_player)
+        self.chk_strawberry = QCheckBox("Strawberry — strawberry (repositorio extra)")
+        self.chk_elisa = QCheckBox("Elisa — elisa (repositorio extra)")
+        self.chk_amberol = QCheckBox("Amberol — amberol (repositorio extra, ideal para GNOME)")
+        self.chk_audacious = QCheckBox("Audacious — audacious (repositorio extra, muy liviano)")
+        for w in (
+            self.chk_strawberry,
+            self.chk_elisa,
+            self.chk_amberol,
+            self.chk_audacious,
+        ):
+            grp_audio_player_l.addWidget(w)
+
         grp_audio_music = QGroupBox("Edición de audio y música")
         grp_audio_music_l = QVBoxLayout(grp_audio_music)
         self.chk_audacity = QCheckBox("Audacity — audacity (repositorio extra)")
@@ -257,6 +271,7 @@ class SoftwarePage(QWidget):
         grp_audio_music_l.addWidget(self.chk_spotify)
 
         mm_layout.addWidget(grp_player)
+        mm_layout.addWidget(grp_audio_player)
         mm_layout.addWidget(grp_torrent)
         mm_layout.addWidget(grp_audio_music)
         mm_layout.addStretch()
@@ -498,6 +513,10 @@ class SoftwarePage(QWidget):
 
         self.chk_vlc.setChecked("vlc" in pkgs)
         self.chk_haruna.setChecked("haruna" in pkgs)
+        self.chk_strawberry.setChecked("strawberry" in pkgs)
+        self.chk_elisa.setChecked("elisa" in pkgs)
+        self.chk_amberol.setChecked("amberol" in pkgs)
+        self.chk_audacious.setChecked("audacious" in pkgs)
         self.chk_audacity.setChecked("audacity" in pkgs)
         self.chk_spotify.setChecked("spotify" in pkgs)
         self.chk_qbittorrent.setChecked("qbittorrent" in pkgs)
@@ -580,6 +599,10 @@ class SoftwarePage(QWidget):
             (getattr(self, "chk_virt_boxes", None), 260),
             (getattr(self, "chk_vlc", None), 160),
             (getattr(self, "chk_haruna", None), 90),
+            (getattr(self, "chk_strawberry", None), 60),
+            (getattr(self, "chk_elisa", None), 45),
+            (getattr(self, "chk_amberol", None), 25),
+            (getattr(self, "chk_audacious", None), 20),
             (getattr(self, "chk_audacity", None), 80),
             (getattr(self, "chk_spotify", None), 220),
             (getattr(self, "chk_qbittorrent", None), 45),
@@ -781,6 +804,14 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append(tr_pkg)
         if de == "gnome" and self.chk_fragments.isChecked():
             pacstrap_pkgs.append("fragments")
+        if self.chk_strawberry.isChecked():
+            pacstrap_pkgs.append("strawberry")
+        if self.chk_elisa.isChecked():
+            pacstrap_pkgs.append("elisa")
+        if self.chk_amberol.isChecked():
+            pacstrap_pkgs.append("amberol")
+        if self.chk_audacious.isChecked():
+            pacstrap_pkgs.append("audacious")
         if self.chk_audacity.isChecked():
             pacstrap_pkgs.append("audacity")
         if self.chk_spotify.isChecked():
