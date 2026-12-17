@@ -57,7 +57,7 @@ class ProgressPage(QWidget):
         self._build_ui()
         self._connect_signals()
         self._slide_timer = QTimer(self)
-        self._slide_timer.setInterval(5000)
+        self._slide_timer.setInterval(12000)
         self._slide_timer.timeout.connect(self._next_slide)
 
     def _load_slides(self) -> None:

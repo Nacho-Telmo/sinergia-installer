@@ -391,6 +391,7 @@ EOF_GNOME_USER_PROFILE
     fi
 
     cat >| /etc/dconf/db/local.d/01-sinergia-desktop <<EOF_GNOME_LOCAL_DB
+
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg'
@@ -423,6 +424,27 @@ visible-name='Sinergia'
 use-transparent-background=true
 background-transparency-percent=12
 EOF_GNOME_LOCAL_DB
+
+    if [ -d /usr/share/backgrounds/sinergia ]; then
+        mkdir -p /usr/share/gnome-background-properties
+        {
+            echo '<?xml version="1.0" encoding="UTF-8"?>'
+            echo '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">'
+            echo '<wallpapers>'
+            for _bg in /usr/share/backgrounds/sinergia/sinergia*_fhd.{jpg,png}; do
+                [ -f "$_bg" ] || continue
+                _bname="$(basename "$_bg")"
+                _stem="${_bname%.*}"
+                printf '  <wallpaper deleted="false">\n'
+                printf '    <name>%s</name>\n' "${_stem}"
+                printf '    <filename>%s</filename>\n' "${_bg}"
+                printf '    <options>zoom</options>\n'
+                printf '    <shade_type>solid</shade_type>\n'
+                printf '  </wallpaper>\n'
+            done
+            echo '</wallpapers>'
+        } >| /usr/share/gnome-background-properties/sinergia.xml
+    fi
     chmod 0644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-sinergia-desktop
     command -v dconf >/dev/null 2>&1 && dconf update || true
 
@@ -524,7 +546,18 @@ ${drm_monitors_xml}    </property>
   </property>
 </channel>
 EOF_XFCE_DESKTOP
-
+    set +u
+    for _u in /home/*; do
+        [ -n "${_u:-}" ] && [ -d "${_u}" ] || continue
+        _uname="$(basename "${_u}")"
+        [ "${_uname:-}" = "root" ] && continue
+        id "${_uname}" >/dev/null 2>&1 || continue
+        mkdir -p "${_u}/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml \
+            "${_u}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+        chown -R "${_uname}:$(id -gn "${_uname}")" "${_u}/.config/xfce4" 2>/dev/null || true
+    done
+    set -u
     cat >| /etc/skel/.config/xfce4/panel/whiskermenu-1.rc <<'EOF_XFCE_WHISKER'
 button-icon=/usr/share/pixmaps/sinergia-linux.png
 button-single-row=false
@@ -1060,6 +1093,9 @@ fi
           elif [ "${plugin}" = "org.kde.plasma.icontasks" ]; then
             kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Applets --group "${a_id}" --group Configuration --group General           --key launchers "${PANEL_LAUNCHERS}"
           fi
+          if [ "${a_id}" = "0" ] && { [ "${plugin}" = "org.kde.plasma.folder" ] || [ "${plugin}" = "org.kde.plasma.desktopcontainment" ]; } && [ -f /usr/share/backgrounds/sinergia/sinergia2_fhd.jpg ]; then
+            kwriteconfig6 --file "${rc_file}"           --group Containments --group "${c_id}" --group Wallpaper --group "org.kde.image" --group General           --key Image "file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg"
+          fi
         done < <(python3 - "${rc_file}" <<'PY_POST_PARSE'
     import os, pathlib, re, sys
 
@@ -1473,4 +1509,46 @@ if (( ${#_virt_groups[@]} > 0 )) && id "${USERNAME:-}" >/dev/null 2>&1; then
     _csv_groups="$(IFS=,; echo "${_virt_groups[*]}")"
     usermod -aG "${_csv_groups}" "${USERNAME}"
     echo "==> Usuario '${USERNAME}' agregado a grupos de virtualización: ${_csv_groups}"
+fi
+
+if [ -d /usr/share/backgrounds/sinergia ]; then
+    for _bg in /usr/share/backgrounds/sinergia/sinergia*_fhd.{jpg,png}; do
+        [ -f "$_bg" ] || continue
+        _bname="$(basename "$_bg")"
+        _ext="${_bname##*.}"
+        _stem="${_bname%.*}"
+        _wp_dir="/usr/share/wallpapers/Sinergia-${_stem}"
+        mkdir -p "${_wp_dir}/contents/images" "${_wp_dir}/contents/config"
+        ln -sf "/usr/share/backgrounds/sinergia/${_bname}" "${_wp_dir}/contents/images/${_bname}"
+        ln -sf "/usr/share/backgrounds/sinergia/${_bname}" "${_wp_dir}/contents/images/1920x1080.${_ext}"
+        cat >| "${_wp_dir}/contents/config/main.xml" <<EOF_WP_POST_CFG
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Image" type="String">
+      <default>file:///usr/share/backgrounds/sinergia/${_bname}</default>
+    </entry>
+  </group>
+</kcfg>
+EOF_WP_POST_CFG
+        cat >| "${_wp_dir}/metadata.json" <<EOF_WP_POST_ITEM
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Sinergia Comunidad Linuxera"
+            }
+        ],
+        "Id": "Sinergia-${_stem}",
+        "License": "GPL-3.0-or-later",
+        "Name": "${_stem}"
+    }
+}
+EOF_WP_POST_ITEM
+    done
+
 fi

@@ -163,7 +163,7 @@ fi
 
 if compgen -G "${SNAPSHOT_DIR}/airootfs-assets/sinergia*_fhd.jpg" >/dev/null; then
     install -d -m 0755 "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia"
-    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/"sinergia*_fhd.jpg "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/"
+    install -m 0644 "${SNAPSHOT_DIR}/airootfs-assets/"sinergia*_fhd.{jpg,png} "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/" 2>/dev/null || true
 fi
 
 # Configurar sinergia2_fhd.jpg como fondo por defecto en Plasma 6 (Live y sistema instalado)
@@ -171,6 +171,54 @@ if [[ -f "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/sinergia2_fhd.jpg" ]]; 
     install -d -m 0755         "${AIROOTFS_DIR}/usr/share/wallpapers/Sinergia/contents/images"         "${AIROOTFS_DIR}/usr/share/plasma/look-and-feel/org.sinergia.desktop/contents"         "${AIROOTFS_DIR}/etc/xdg"         "${AIROOTFS_DIR}/etc/pacman.d/hooks"
 
     ln -sf /usr/share/backgrounds/sinergia/sinergia2_fhd.jpg         "${AIROOTFS_DIR}/usr/share/wallpapers/Sinergia/contents/images/1920x1080.jpg"
+    for _bg in "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/"sinergia*_fhd.{jpg,png}; do
+        [[ -f "$_bg" ]] || continue
+        _bname="$(basename "$_bg")"
+        ln -sf "/usr/share/backgrounds/sinergia/${_bname}" "${AIROOTFS_DIR}/usr/share/wallpapers/Sinergia/contents/images/${_bname}"
+    done
+    install -d -m 0755 "${AIROOTFS_DIR}/etc/skel/Imágenes/Fondos de Pantalla"
+    for _bg in "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/"sinergia*_fhd.{jpg,png}; do
+        [[ -f "$_bg" ]] || continue
+        _bname="$(basename "$_bg")"
+        _ext="${_bname##*.}"
+        _stem="${_bname%.*}"
+        _wp_dir="${AIROOTFS_DIR}/usr/share/wallpapers/Sinergia-${_stem}"
+        install -d -m 0755 "${_wp_dir}/contents/images" "${_wp_dir}/contents/config"
+        ln -sf "/usr/share/backgrounds/sinergia/${_bname}" "${_wp_dir}/contents/images/${_bname}"
+        ln -sf "/usr/share/backgrounds/sinergia/${_bname}" "${_wp_dir}/contents/images/1920x1080.${_ext}"
+        cat >| "${_wp_dir}/contents/config/main.xml" <<EOF_WP_CFG
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Image" type="String">
+      <default>file:///usr/share/backgrounds/sinergia/${_bname}</default>
+    </entry>
+  </group>
+</kcfg>
+EOF_WP_CFG
+        cat >| "${_wp_dir}/metadata.json" <<EOF_WP_ITEM
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Sinergia Comunidad Linuxera"
+            }
+        ],
+        "Id": "Sinergia-${_stem}",
+        "License": "GPL-3.0-or-later",
+        "Name": "${_stem}"
+    }
+}
+EOF_WP_ITEM
+    done
+    for _bg in "${AIROOTFS_DIR}/usr/share/backgrounds/sinergia/"sinergia*_fhd.{jpg,png}; do
+        [[ -f "$_bg" ]] || continue
+        ln -sf "/usr/share/backgrounds/sinergia/$(basename "$_bg")" "${AIROOTFS_DIR}/etc/skel/Imágenes/Fondos de Pantalla/$(basename "$_bg")"
+    done
 
     cat >| "${AIROOTFS_DIR}/usr/share/wallpapers/Sinergia/metadata.json" <<'EOF_WP_META'
 {
@@ -405,6 +453,18 @@ chmod 0755 "${AIROOTFS_DIR}/usr/local/bin/sinergia-patch-panel"
 cat >| "${AIROOTFS_DIR}/etc/xdg/plasma-org.kde.plasma.desktop-appletsrc" <<'EOF_XDG_APPLETSRC'
 [General]
 launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop
+
+[Containments][1]
+activityId=
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.plasma.folder
+wallpaperplugin=org.kde.image
+
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/backgrounds/sinergia/sinergia2_fhd.jpg
 EOF_XDG_APPLETSRC
 
 cat >| "${AIROOTFS_DIR}/etc/pacman.d/hooks/98-sinergia-panel-launchers.hook" <<'EOF_PANEL_HOOK'
