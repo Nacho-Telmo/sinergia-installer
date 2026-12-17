@@ -217,14 +217,12 @@ class SoftwarePage(QWidget):
         self.chk_zapzap = QCheckBox("ZapZap (WhatsApp) — zapzap (post-instalación)")
         self.chk_signal = QCheckBox("Signal Desktop — signal-desktop (repositorio extra)")
         self.chk_zoom = QCheckBox("Zoom — zoom (post-instalación)")
-        self.chk_jitsi = QCheckBox("Jitsi Meet Desktop — jitsi (chaotic-aur / post-instalación)")
         for w in (
             self.chk_telegram,
             self.chk_discord,
             self.chk_zapzap,
             self.chk_signal,
             self.chk_zoom,
-            self.chk_jitsi,
         ):
             grp_msg_l.addWidget(w)
         msg_layout.addWidget(grp_msg)
@@ -481,7 +479,6 @@ class SoftwarePage(QWidget):
         self.chk_zapzap.setChecked("zapzap" in pkgs)
         self.chk_signal.setChecked("signal-desktop" in pkgs)
         self.chk_zoom.setChecked("zoom" in pkgs)
-        self.chk_jitsi.setChecked("jitsi" in pkgs)
 
         self.chk_gimp.setChecked("gimp" in pkgs)
         self.chk_inkscape.setChecked("inkscape" in pkgs)
@@ -570,7 +567,6 @@ class SoftwarePage(QWidget):
             (getattr(self, "chk_discord", None), 240),
             (getattr(self, "chk_signal", None), 220),
             (getattr(self, "chk_zoom", None), 260),
-            (getattr(self, "chk_jitsi", None), 220),
             (getattr(self, "chk_telegram", None), 120),
             (getattr(self, "chk_steam", None), 950),
             (getattr(self, "chk_lutris", None), 250),
@@ -741,9 +737,6 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("signal-desktop")
         if self.chk_zoom.isChecked():
             post_pkgs.append("zoom")
-        if self.chk_jitsi.isChecked():
-            post_pkgs.append("jitsi")
-
         # Gráficos y edición
         if self.chk_gimp.isChecked():
             pacstrap_pkgs.append("gimp")
