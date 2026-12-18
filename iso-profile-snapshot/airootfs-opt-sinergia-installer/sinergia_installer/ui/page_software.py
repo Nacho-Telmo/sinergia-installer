@@ -1,9 +1,15 @@
+from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtWidgets import (
     QCheckBox,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
-    QTabWidget,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
+    QPushButton,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -14,6 +20,14 @@ class SoftwarePage(QWidget):
     def __init__(self, config: InstallConfig) -> None:
         super().__init__()
         self.config = config
+        self._pkg_index: list[tuple[str, str]] = []
+        self._search_proc: QProcess | None = None
+        self._custom_selected: list[str] = []
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(250)
+        self._search_timer.timeout.connect(self._apply_pkg_filter)
+
         self._build_ui()
         self._connect_size_signals()
         self.sync_from_config()
@@ -437,7 +451,161 @@ class SoftwarePage(QWidget):
         virt_layout.addStretch()
         self.tabs.addTab(tab_virt, "Virtualización")
 
+        # Pestaña 12: Buscador de paquetes (solo Online)
+        tab_search = QWidget()
+        search_layout = QVBoxLayout(tab_search)
+
+        self.lbl_search_mode_hint = QLabel(
+            "La búsqueda y selección de paquetes extra está disponible solo en modo <b>Online</b>. "
+            "En modo <b>Offline</b> se despliega el entorno KDE Plasma incluido en el Live."
+        )
+        self.lbl_search_mode_hint.setWordWrap(True)
+        self.lbl_search_mode_hint.setStyleSheet("color: #f59e0b; font-size: 12px;")
+        search_layout.addWidget(self.lbl_search_mode_hint)
+
+        self.grp_pkg_search = QGroupBox("Buscar paquetes adicionales (pacman -Sl)")
+        pkg_l = QVBoxLayout(self.grp_pkg_search)
+
+        top_bar = QHBoxLayout()
+        self.txt_pkg_search = QLineEdit()
+        self.txt_pkg_search.setPlaceholderText("Escribí el nombre del paquete (ej. neovim, zsh, mpv, steam)...")
+        self.txt_pkg_search.textChanged.connect(lambda _t: self._search_timer.start())
+        self.txt_pkg_search.returnPressed.connect(self._add_selected_result)
+
+        self.btn_sync_dbs = QPushButton("Cargar / Sincronizar BD")
+        self.btn_sync_dbs.clicked.connect(lambda: self._start_pkg_index_load(sync_first=True))
+
+        self.btn_load_cache = QPushButton("Leer caché local")
+        self.btn_load_cache.clicked.connect(lambda: self._start_pkg_index_load(sync_first=False))
+
+        top_bar.addWidget(self.txt_pkg_search, 1)
+        top_bar.addWidget(self.btn_load_cache)
+        top_bar.addWidget(self.btn_sync_dbs)
+        pkg_l.addLayout(top_bar)
+
+        self.lbl_search_status = QLabel("Índice no cargado. Usá 'Leer caché local' o 'Cargar / Sincronizar BD'.")
+        self.lbl_search_status.setStyleSheet("color: #b8c4d0; font-size: 12px;")
+        pkg_l.addWidget(self.lbl_search_status)
+
+        lists_row = QHBoxLayout()
+
+        left_box = QVBoxLayout()
+        left_box.addWidget(QLabel("Resultados (repo/paquete):"))
+        self.lst_pkg_results = QListWidget()
+        self.lst_pkg_results.itemDoubleClicked.connect(lambda _item: self._add_selected_result())
+        left_box.addWidget(self.lst_pkg_results)
+        self.btn_add_pkg = QPushButton("Agregar paquete →")
+        self.btn_add_pkg.clicked.connect(self._add_selected_result)
+        left_box.addWidget(self.btn_add_pkg)
+
+        right_box = QVBoxLayout()
+        right_box.addWidget(QLabel("Seleccionados para instalación Online:"))
+        self.lst_custom_pkgs = QListWidget()
+        self.lst_custom_pkgs.itemDoubleClicked.connect(lambda _item: self._remove_selected_custom())
+        right_box.addWidget(self.lst_custom_pkgs)
+        self.btn_remove_pkg = QPushButton("← Quitar seleccionado")
+        self.btn_remove_pkg.clicked.connect(self._remove_selected_custom)
+        right_box.addWidget(self.btn_remove_pkg)
+
+        lists_row.addLayout(left_box, 3)
+        lists_row.addLayout(right_box, 2)
+        pkg_l.addLayout(lists_row)
+
+        search_layout.addWidget(self.grp_pkg_search)
+        self.tabs.addTab(tab_search, "Buscar paquetes")
+
         layout.addWidget(self.tabs)
+
+    def _refresh_custom_list(self) -> None:
+        self.lst_custom_pkgs.clear()
+        for pkg in self._custom_selected:
+            self.lst_custom_pkgs.addItem(pkg)
+        self._update_size_estimate()
+
+    def _start_pkg_index_load(self, sync_first: bool = False) -> None:
+        if (self.config.install_mode or "offline") != "online":
+            return
+        if self._search_proc and self._search_proc.state() != QProcess.ProcessState.NotRunning:
+            return
+
+        self.btn_sync_dbs.setEnabled(False)
+        self.btn_load_cache.setEnabled(False)
+        self.lbl_search_status.setText(
+            "Sincronizando bases y leyendo pacman -Sl..." if sync_first else "Leyendo índice local con pacman -Sl..."
+        )
+        cmd = "pacman -Sy --noconfirm >/dev/null 2>&1; pacman -Sl" if sync_first else "pacman -Sl"
+        self._search_proc = QProcess(self)
+        self._search_proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self._search_proc.finished.connect(self._on_pkg_index_finished)
+        self._search_proc.start("bash", ["-c", cmd])
+
+    def _on_pkg_index_finished(self, exit_code: int, _status: QProcess.ExitStatus) -> None:
+        proc = self._search_proc
+        self._search_proc = None
+        is_online = (self.config.install_mode or "offline") == "online"
+        self.btn_sync_dbs.setEnabled(is_online)
+        self.btn_load_cache.setEnabled(is_online)
+
+        if proc is None:
+            return
+        raw = bytes(proc.readAllStandardOutput()).decode("utf-8", errors="replace")
+        if exit_code != 0 and not raw.strip():
+            self.lbl_search_status.setText(
+                "No se pudo consultar pacman -Sl (verificá conexión o bases sincronizadas)."
+            )
+            return
+
+        entries: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for line in raw.splitlines():
+            parts = line.split()
+            if len(parts) >= 2:
+                repo, pkg = parts[0].strip(), parts[1].strip()
+                key = (repo, pkg)
+                if key not in seen:
+                    seen.add(key)
+                    entries.append(key)
+
+        self._pkg_index = entries
+        self.lbl_search_status.setText(f"Índice cargado: {len(self._pkg_index)} paquetes disponibles.")
+        self._apply_pkg_filter()
+
+    def _apply_pkg_filter(self) -> None:
+        query = (self.txt_pkg_search.text() or "").strip().lower()
+        self.lst_pkg_results.clear()
+        if not self._pkg_index:
+            return
+
+        matches = [
+            (repo, pkg)
+            for repo, pkg in self._pkg_index
+            if not query or query in pkg.lower() or query in repo.lower()
+        ]
+        limit = 250
+        for repo, pkg in matches[:limit]:
+            item = QListWidgetItem(f"{repo}/{pkg}")
+            item.setData(Qt.ItemDataRole.UserRole, pkg)
+            self.lst_pkg_results.addItem(item)
+
+        suffix = f" (mostrando los primeros {limit})" if len(matches) > limit else ""
+        self.lbl_search_status.setText(f"Coincidencias: {len(matches)}{suffix}.")
+
+    def _add_selected_result(self) -> None:
+        if (self.config.install_mode or "offline") != "online":
+            return
+        item = self.lst_pkg_results.currentItem()
+        if item is None:
+            return
+        pkg = (item.data(Qt.ItemDataRole.UserRole) or "").strip()
+        if pkg and pkg not in self._custom_selected:
+            self._custom_selected.append(pkg)
+            self._refresh_custom_list()
+
+    def _remove_selected_custom(self) -> None:
+        row = self.lst_custom_pkgs.currentRow()
+        if 0 <= row < len(self._custom_selected):
+            self._custom_selected.pop(row)
+            self._refresh_custom_list()
 
     def sync_from_config(self) -> None:
         _, ff_label = self._firefox_pkgs_and_label()
@@ -447,7 +615,6 @@ class SoftwarePage(QWidget):
         tr_pkg, tr_label = self._transmission_pkg_and_label()
         arch_pkg, arch_label = self._archive_mgr_and_label()
         self.chk_archive.setText(arch_label)
-
 
         self.chk_firefox.setText(ff_label)
         self.chk_thunderbird.setText(tb_label)
@@ -558,6 +725,11 @@ class SoftwarePage(QWidget):
         self.chk_rustdesk.setChecked("rustdesk-bin" in pkgs)
         self.chk_remmina.setChecked("remmina" in pkgs or "freerdp" in pkgs)
 
+        is_online = (self.config.install_mode or "offline") == "online"
+        self.grp_pkg_search.setEnabled(is_online)
+        self.lbl_search_mode_hint.setVisible(not is_online)
+        self._custom_selected = list(dict.fromkeys(getattr(self.config, "custom_packages", []) or []))
+        self._refresh_custom_list()
 
         self._update_size_estimate()
 
@@ -635,6 +807,7 @@ class SoftwarePage(QWidget):
         for chk, mib in weights:
             if chk is not None and chk.isChecked():
                 total += mib
+        total += len(self._custom_selected) * 45
         return total
 
     def _update_size_estimate(self) -> None:
@@ -760,6 +933,7 @@ class SoftwarePage(QWidget):
             pacstrap_pkgs.append("signal-desktop")
         if self.chk_zoom.isChecked():
             post_pkgs.append("zoom")
+
         # Gráficos y edición
         if self.chk_gimp.isChecked():
             pacstrap_pkgs.append("gimp")
@@ -875,10 +1049,14 @@ class SoftwarePage(QWidget):
         if self.chk_remmina.isChecked():
             pacstrap_pkgs.extend(["remmina", "freerdp"])
 
+        already = set(pacstrap_pkgs) | set(post_pkgs)
+        custom_clean = [p for p in dict.fromkeys(self._custom_selected) if p not in already]
+
         self.config.kernels = chosen_kernels
         self.config.enable_bluetooth = en_bt
         self.config.enable_printing = en_pr
         self.config.enable_firewall = en_fw
         self.config.extra_packages = list(dict.fromkeys(pacstrap_pkgs))
+        self.config.custom_packages = custom_clean
         self.config.post_packages = list(dict.fromkeys(post_pkgs))
         return True

@@ -311,14 +311,17 @@ class InstallerEngine(QObject):
                 "python3 -c \"from pathlib import Path; p = Path('/mnt/etc/pacman.pacstrap.conf'); t = p.read_text(encoding='utf-8'); nl = chr(10); t = t.replace('#[multilib]' + nl + '#Include = /etc/pacman.d/mirrorlist', '[multilib]' + nl + 'Include = /etc/pacman.d/mirrorlist'); p.write_text(t, encoding='utf-8')\"; "
                 "[ -f /mnt/etc/pacman.pacstrap.conf ]"
             )
-            extra_pkgs = " ".join(dict.fromkeys(config.extra_packages))
+            merged_extra = list(
+                dict.fromkeys(
+                    list(config.extra_packages) + list(getattr(config, "custom_packages", []) or [])
+                )
+            )
+            extra_pkgs = " ".join(merged_extra)
             if config.desktop_env == "gnome":
                 for _pkg in ("gnome-terminal-transparency", "gnome-shell-extension-dash-to-dock"):
                     if _pkg not in config.post_packages:
                         config.post_packages.append(_pkg)
             pacstrap_cmd = (
-                "set -eo pipefail; "
-                "mkdir -p /mnt/var/cache/pacman/pkg; "
                 "set -eo pipefail; "
                 "mkdir -p /mnt/var/cache/pacman/pkg; "
                 f"pacstrap -K -C /mnt/etc/pacman.pacstrap.conf /mnt {base_pkgs} {de_pkgs} {extra_pkgs} < /dev/null; "

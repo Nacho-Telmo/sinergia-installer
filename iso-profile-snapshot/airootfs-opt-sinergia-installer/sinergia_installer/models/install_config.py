@@ -52,5 +52,6 @@ class InstallConfig:
     enable_firewall: bool = False
     kernels: list[str] = field(default_factory=lambda: ["linux"])
     extra_packages: list[str] = field(default_factory=list)
+    custom_packages: list[str] = field(default_factory=list)
     post_packages: list[str] = field(default_factory=list)
     dry_run: bool = False
