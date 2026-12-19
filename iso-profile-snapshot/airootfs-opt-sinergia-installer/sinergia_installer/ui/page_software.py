@@ -277,17 +277,21 @@ class SoftwarePage(QWidget):
         ):
             grp_audio_player_l.addWidget(w)
 
-        grp_audio_music = QGroupBox("Edición de audio y música")
-        grp_audio_music_l = QVBoxLayout(grp_audio_music)
+        grp_audio_edit = QGroupBox("Edición de audio")
+        grp_audio_edit_l = QVBoxLayout(grp_audio_edit)
         self.chk_audacity = QCheckBox("Audacity — audacity (repositorio extra)")
+        grp_audio_edit_l.addWidget(self.chk_audacity)
+
+        grp_music_streaming = QGroupBox("Streaming de música")
+        grp_music_streaming_l = QVBoxLayout(grp_music_streaming)
         self.chk_spotify = QCheckBox("Spotify — spotify (post-instalación)")
-        grp_audio_music_l.addWidget(self.chk_audacity)
-        grp_audio_music_l.addWidget(self.chk_spotify)
+        grp_music_streaming_l.addWidget(self.chk_spotify)
 
         mm_layout.addWidget(grp_player)
         mm_layout.addWidget(grp_audio_player)
         mm_layout.addWidget(grp_torrent)
-        mm_layout.addWidget(grp_audio_music)
+        mm_layout.addWidget(grp_audio_edit)
+        mm_layout.addWidget(grp_music_streaming)
         mm_layout.addStretch()
         self.tabs.addTab(tab_mm, "Multimedia")
 
