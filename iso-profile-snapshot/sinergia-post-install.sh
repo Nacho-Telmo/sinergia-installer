@@ -142,6 +142,16 @@ EOF_LIGHTDM_GREETER
     *)
         systemctl disable gdm.service lightdm.service 2>/dev/null || true
         systemctl enable sddm.service
+        mkdir -p /etc/sddm.conf.d
+        cat >| /etc/sddm.conf.d/10-wayland.conf <<'EOF_SDDM_WAYLAND'
+[General]
+DisplayServer=wayland
+GreeterEnvironment=QT_WAYLAND_FORCE_DPI=physical
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+EOF_SDDM_WAYLAND
+        chmod 0644 /etc/sddm.conf.d/10-wayland.conf
         if [[ -d /usr/share/sddm/themes/sinergia ]]; then
             mkdir -p /etc/sddm.conf.d
             cat >| /etc/sddm.conf.d/theme.conf <<'EOF_SDDM_THEME'

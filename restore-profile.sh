@@ -502,6 +502,16 @@ CursorTheme=breeze_cursors
 EOF_SDDM_CONF
 fi
 
+install -d -m 0755 "${AIROOTFS_DIR}/etc/sddm.conf.d"
+cat >| "${AIROOTFS_DIR}/etc/sddm.conf.d/10-wayland.conf" <<'EOF_SDDM_WAYLAND'
+[General]
+DisplayServer=wayland
+GreeterEnvironment=QT_WAYLAND_FORCE_DPI=physical
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+EOF_SDDM_WAYLAND
+
 printf '%s\n' \
     '#!/usr/bin/env bash' \
     'set -euo pipefail' \

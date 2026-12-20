@@ -340,7 +340,7 @@ class InstallerEngine(QObject):
                 "[ -f /etc/skel/.bashrc ] && mkdir -p /mnt/etc/skel && cp -f /etc/skel/.bashrc /mnt/etc/skel/.bashrc || true; "
                 "mkdir -p /mnt/usr/share/sddm/themes /mnt/etc/sddm.conf.d /mnt/usr/share/plasma/look-and-feel; "
                 "[ -d /usr/share/sddm/themes/sinergia-sddm ] && cp -a /usr/share/sddm/themes/sinergia-sddm /mnt/usr/share/sddm/themes/ || true; "
-                "[ -f /etc/sddm.conf.d/10-sinergia-theme.conf ] && cp -f /etc/sddm.conf.d/10-sinergia-theme.conf /mnt/etc/sddm.conf.d/10-sinergia-theme.conf || true; "
+                "[ -f /etc/sddm.conf.d/10-sinergia-theme.conf ] && cp -f /etc/sddm.conf.d/10-sinergia-theme.conf /mnt/etc/sddm.conf.d/10-sinergia-theme.conf || true; [ -f /etc/sddm.conf.d/10-wayland.conf ] && cp -f /etc/sddm.conf.d/10-wayland.conf /mnt/etc/sddm.conf.d/10-wayland.conf || true; "
                 "[ -d /usr/share/plasma/look-and-feel/org.sinergia.desktop ] && cp -a /usr/share/plasma/look-and-feel/org.sinergia.desktop /mnt/usr/share/plasma/look-and-feel/ || true; "
                 "rm -f /mnt/etc/sddm.conf.d/autologin.conf"
             )
