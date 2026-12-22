@@ -10,7 +10,9 @@ from sinergia_installer.core.disks import (
     PartitionInfo, PhysicalDiskInfo, has_partition_manager, is_uefi_boot,
     list_partitions, list_physical_disks, validate_auto_assignment, validate_manual_entries,
 )
-from sinergia_installer.models.install_config import InstallConfig, ManualPartitionAssignment
+from sinergia_installer.models.install_config import InstallConfig
+from sinergia_installer.models.install_config import ManualPartitionAssignment
+from sinergia_installer.ui.disk_preview import DiskLayoutPreview
 import re
 
 MOUNT_OPTIONS = [
@@ -107,6 +109,8 @@ class PartitionsPage(QWidget):
             hdr.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         self.table.setMinimumHeight(220)
         mbl.addWidget(self.table)
+        self.preview_manual = DiskLayoutPreview(self)
+        ml.addWidget(self.preview_manual)
         ml.addWidget(mb)
         self.sub_stack.addWidget(mp)
 
@@ -152,9 +156,23 @@ class PartitionsPage(QWidget):
         self.lbl_auto_warn.setWordWrap(True)
         self.lbl_auto_warn.setStyleSheet("color: #c62828; font-weight: bold;")
         abl.addWidget(self.lbl_auto_warn)
+        self.preview_auto = DiskLayoutPreview(self)
+        al.addWidget(self.preview_auto)
         al.addWidget(ab)
         al.addStretch()
         self.sub_stack.addWidget(ap)
+
+        if hasattr(self, "combo_disk"):
+            self.combo_disk.currentIndexChanged.connect(self._sync_disk_preview)
+        if hasattr(self, "combo_fs"):
+            self.combo_fs.currentIndexChanged.connect(self._sync_disk_preview)
+        if hasattr(self, "chk_auto_swap"):
+            self.chk_auto_swap.toggled.connect(self._sync_disk_preview)
+        if hasattr(self, "spin_swap_gib"):
+            self.spin_swap_gib.valueChanged.connect(self._sync_disk_preview)
+        if hasattr(self, "chk_auto_home"):
+            self.chk_auto_home.toggled.connect(self._sync_disk_preview)
+
 
         self.lbl_error = QLabel("")
         self.lbl_error.setWordWrap(True)
@@ -381,6 +399,47 @@ class PartitionsPage(QWidget):
             if mp:
                 out.append(ManualPartitionAssignment(device=dev_path, mountpoint=mp, fstype=fs, format_part=fs != "keep"))
         return out
+
+
+    def _sync_disk_preview(self) -> None:
+        disk = self._selected_disk()
+        parts = getattr(self, "_partitions", None)
+        if parts is None:
+            try:
+                from sinergia_installer.core.disks import list_partitions
+                parts = list_partitions()
+            except Exception:
+                parts = []
+        manual_map = {}
+        if hasattr(self, "_collect_manual_entries"):
+            try:
+                for e in self._collect_manual_entries():
+                    dev = e.get("device") if isinstance(e, dict) else getattr(e, "device", "")
+                    if dev:
+                        manual_map[dev] = e if isinstance(e, dict) else {
+                            "device": dev,
+                            "mountpoint": getattr(e, "mountpoint", ""),
+                            "fstype": getattr(e, "fstype", ""),
+                            "format_part": getattr(e, "format_part", False),
+                        }
+            except Exception:
+                manual_map = {}
+
+        common_kwargs = dict(
+            disk=disk,
+            partitions=parts,
+            is_uefi=getattr(self.config.partitions, "is_uefi", True),
+            auto_swap=self.chk_auto_swap.isChecked() if hasattr(self, "chk_auto_swap") else True,
+            auto_swap_gib=self.spin_swap_gib.value() if hasattr(self, "spin_swap_gib") else 4,
+            auto_separate_home=self.chk_auto_home.isChecked() if hasattr(self, "chk_auto_home") else False,
+            root_fs=self._current_fs() if hasattr(self, "_current_fs") else "ext4",
+            home_fs=self._current_fs() if hasattr(self, "_current_fs") else "ext4",
+            manual_assignments=manual_map,
+        )
+        if hasattr(self, "preview_manual"):
+            self.preview_manual.update_preview(mode="manual", **common_kwargs)
+        if hasattr(self, "preview_auto"):
+            self.preview_auto.update_preview(mode="auto", **common_kwargs)
 
     def save_and_validate(self) -> bool:
         if self.sub_stack.currentIndex() == 0:

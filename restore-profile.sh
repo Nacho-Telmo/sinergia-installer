@@ -31,6 +31,21 @@ rsync -a --delete "${BASE_PROFILE}/" "${TARGET_DIR}/"
 log "Aplicando snapshot del perfil de Sinergia Linux..."
 [[ -f "${SNAPSHOT_DIR}/packages.x86_64" ]] && install -m 0644 "${SNAPSHOT_DIR}/packages.x86_64" "${TARGET_DIR}/packages.x86_64"
 [[ -f "${SNAPSHOT_DIR}/pacman.conf" ]] && install -m 0644 "${SNAPSHOT_DIR}/pacman.conf" "${TARGET_DIR}/pacman.conf"
+
+# Asegurar ILoveCandy y ParallelDownloads = 10 en el Live
+if [[ -f "${AIROOTFS_DIR}/etc/pacman.conf" ]]; then
+    if grep -qE '^\s*#?\s*ParallelDownloads\s*=' "${AIROOTFS_DIR}/etc/pacman.conf"; then
+        sed -i -E 's|^\s*#?\s*ParallelDownloads\s*=.*|ParallelDownloads = 10|' "${AIROOTFS_DIR}/etc/pacman.conf"
+    else
+        sed -i -E '/^\[options\]/a ParallelDownloads = 10' "${AIROOTFS_DIR}/etc/pacman.conf"
+    fi
+    if ! grep -qE '^\s*ILoveCandy\s*$' "${AIROOTFS_DIR}/etc/pacman.conf"; then
+        sed -i -E '/^ParallelDownloads = 10/a ILoveCandy' "${AIROOTFS_DIR}/etc/pacman.conf"
+    fi
+elif [[ -f "${SNAPSHOT_DIR}/pacman.conf" ]]; then
+    install -d "${AIROOTFS_DIR}/etc"
+    install -m 0644 "${SNAPSHOT_DIR}/pacman.conf" "${AIROOTFS_DIR}/etc/pacman.conf"
+fi
 [[ -f "${SNAPSHOT_DIR}/profiledef.sh" ]] && install -m 0644 "${SNAPSHOT_DIR}/profiledef.sh" "${TARGET_DIR}/profiledef.sh"
 [[ -f "${SNAPSHOT_DIR}/chaotic-mirrorlist" ]] && install -m 0644 "${SNAPSHOT_DIR}/chaotic-mirrorlist" "${AIROOTFS_DIR}/etc/pacman.d/chaotic-mirrorlist"
 

@@ -194,6 +194,15 @@ fi
 if [[ -f /usr/share/pacman/keyrings/chaotic.gpg ]]; then
     pacman-key --populate chaotic || true
 fi
+# Asegurar ILoveCandy y ParallelDownloads = 10 en /etc/pacman.conf
+if grep -qE '^\s*#?\s*ParallelDownloads\s*=' /etc/pacman.conf; then
+    sed -i -E 's|^\s*#?\s*ParallelDownloads\s*=.*|ParallelDownloads = 10|' /etc/pacman.conf
+else
+    sed -i -E '/^\[options\]/a ParallelDownloads = 10' /etc/pacman.conf
+fi
+if ! grep -qE '^\s*ILoveCandy\s*$' /etc/pacman.conf; then
+    sed -i -E '/^ParallelDownloads = 10/a ILoveCandy' /etc/pacman.conf
+fi
 pacman -Sy --noconfirm || true
 # Asegurar repositorio [multilib] en /etc/pacman.conf
 if grep -q '^#\[multilib\]' /etc/pacman.conf; then
