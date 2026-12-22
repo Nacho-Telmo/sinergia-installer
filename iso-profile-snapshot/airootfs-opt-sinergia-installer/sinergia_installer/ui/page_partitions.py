@@ -183,6 +183,9 @@ class PartitionsPage(QWidget):
         self.lbl_error.setText("")
         self.sub_stack.setCurrentIndex(2 if self.radio_auto.isChecked() else 1)
 
+        self.refresh_partitions()
+        self._sync_disk_preview()
+
     def _go_to_choice(self) -> None:
         self.lbl_error.setText("")
         self.sub_stack.setCurrentIndex(0)
@@ -200,6 +203,7 @@ class PartitionsPage(QWidget):
             self.lbl_auto_warn.setText(f"Advertencia: se borraran todos los datos de {d.path} ({d.model}, {d.size_human}).")
         else:
             self.lbl_auto_warn.setText("Advertencia: se borraran todos los datos del disco elegido.")
+        self._sync_disk_preview()
 
     def _selected_disk(self):
         idx = self.combo_disk.currentIndex()
@@ -390,6 +394,7 @@ class PartitionsPage(QWidget):
             self.table.setCellWidget(r, 2, c_mp)
             self.table.setCellWidget(r, 3, c_fs)
             self._row_widgets.append((part.path, c_mp, c_fs))
+        self._sync_disk_preview()
 
     def _collect_manual_entries(self):
         out = []
