@@ -1258,11 +1258,29 @@ fi
 
 echo "==> Configurando tema GRUB Sinergia (placa industrial de acero)..."
 configure_sinergia_grub_theme() {
-    rm -rf /boot/grub/themes/sinergia
-    if [[ -f /etc/default/grub ]]; then
-        sed -i '/^GRUB_THEME=/d; /^GRUB_GFXMODE=/d' /etc/default/grub
+    local theme_src="/usr/share/grub/themes/sinergia"
+    local theme_dst="/boot/grub/themes/sinergia"
+    local theme_cfg=""
+
+    if [[ -f "${theme_src}/theme.txt" ]]; then
+        mkdir -p /boot/grub/themes
+        rm -rf "${theme_dst}"
+        cp -a "${theme_src}" "${theme_dst}"
+        theme_cfg="${theme_dst}/theme.txt"
+    elif [[ -f "${theme_dst}/theme.txt" ]]; then
+        theme_cfg="${theme_dst}/theme.txt"
     fi
-    grub-mkconfig -o /boot/grub/grub.cfg || true
+
+    if [[ -f /etc/default/grub && -n "${theme_cfg}" ]]; then
+        cp -n /etc/default/grub /etc/default/grub.bak 2>/dev/null || true
+        sed -i '/^#*GRUB_THEME=/d; /^#*GRUB_GFXMODE=/d; /^#*GRUB_GFXPAYLOAD_LINUX=/d' /etc/default/grub
+        {
+            echo "GRUB_THEME=\"${theme_cfg}\""
+            echo "GRUB_GFXMODE=auto"
+            echo "GRUB_GFXPAYLOAD_LINUX=keep"
+        } >> /etc/default/grub
+        grub-mkconfig -o /boot/grub/grub.cfg || true
+    fi
 }
 
 configure_sinergia_grub_theme

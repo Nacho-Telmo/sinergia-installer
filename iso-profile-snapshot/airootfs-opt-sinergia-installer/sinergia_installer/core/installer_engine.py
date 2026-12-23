@@ -342,6 +342,7 @@ class InstallerEngine(QObject):
                 "[ -d /usr/share/sddm/themes/sinergia-sddm ] && cp -a /usr/share/sddm/themes/sinergia-sddm /mnt/usr/share/sddm/themes/ || true; "
                 "[ -f /etc/sddm.conf.d/10-sinergia-theme.conf ] && cp -f /etc/sddm.conf.d/10-sinergia-theme.conf /mnt/etc/sddm.conf.d/10-sinergia-theme.conf || true; [ -f /etc/sddm.conf.d/10-wayland.conf ] && cp -f /etc/sddm.conf.d/10-wayland.conf /mnt/etc/sddm.conf.d/10-wayland.conf || true; "
                 "[ -d /usr/share/plasma/look-and-feel/org.sinergia.desktop ] && cp -a /usr/share/plasma/look-and-feel/org.sinergia.desktop /mnt/usr/share/plasma/look-and-feel/ || true; "
+                "[ -d /usr/share/grub/themes/sinergia ] && mkdir -p /mnt/usr/share/grub/themes && rm -rf /mnt/usr/share/grub/themes/sinergia && cp -a /usr/share/grub/themes/sinergia /mnt/usr/share/grub/themes/ || true; "
                 "rm -f /mnt/etc/sddm.conf.d/autologin.conf"
             )
             plan.append(("Preparando la instalación...", ["bash", "-c", prep_online_cmd]))
