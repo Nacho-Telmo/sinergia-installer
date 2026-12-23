@@ -393,6 +393,12 @@ class PartitionsPage(QWidget):
             self.table.setItem(r, 1, meta_it)
             self.table.setCellWidget(r, 2, c_mp)
             self.table.setCellWidget(r, 3, c_fs)
+            for _w in (c_mp, c_fs):
+                try:
+                    _w.currentIndexChanged.disconnect(self._sync_disk_preview)
+                except TypeError:
+                    pass
+                _w.currentIndexChanged.connect(self._sync_disk_preview)
             self._row_widgets.append((part.path, c_mp, c_fs))
         self._sync_disk_preview()
 
@@ -406,7 +412,7 @@ class PartitionsPage(QWidget):
         return out
 
 
-    def _sync_disk_preview(self) -> None:
+    def _sync_disk_preview(self, *_args) -> None:
         disk = self._selected_disk()
         parts = getattr(self, "_partitions", None)
         if parts is None:
