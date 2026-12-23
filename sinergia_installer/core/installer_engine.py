@@ -88,34 +88,63 @@ class InstallerEngine(QObject):
         self._active_config: InstallConfig | None = None
 
     def _auto_partition_script(self, config: InstallConfig) -> str:
+        from sinergia_installer.core.auto_partition_plan import GIB, compute_auto_plan
+
         pr = config.partitions
         swap_gib = int(pr.auto_swap_gib) if pr.auto_swap else 0
-        sep_home = "1" if pr.auto_separate_home else "0"
-        uefi = "1" if pr.is_uefi else "0"
-        parts = [
+        sep_home = bool(pr.auto_separate_home)
+        uefi = bool(pr.is_uefi)
+        fs = (pr.root_fs or "ext4").lower()
+
+        disk_bytes = int(getattr(pr, "target_disk_bytes", 0) or 0)
+        if disk_bytes <= 0:
+            disk_bytes = 120 * GIB
+
+        specs = compute_auto_plan(
+            disk_bytes,
+            is_uefi=uefi,
+            auto_swap=bool(pr.auto_swap),
+            auto_swap_gib=swap_gib,
+            auto_separate_home=sep_home,
+            root_fs=fs,
+            home_fs=fs,
+        )
+
+        lines = [
             "set -euo pipefail",
-            f"DISK=\"{pr.target_disk}\"",
-            f"SWAP_GIB=\"{swap_gib}\"",
-            f"SEP_HOME=\"{sep_home}\"",
-            f"IS_UEFI=\"{uefi}\"",
-            "for m in $(lsblk -ln -o MOUNTPOINT \"$DISK\" | awk 'NF' | sort -r); do umount -R \"$m\" 2>/dev/null || true; done",
-            "for part in $(lsblk -ln -o PATH \"$DISK\" | tail -n +2); do swapoff \"$part\" 2>/dev/null || true; done",
-            "wipefs -af \"$DISK\" && sgdisk --zap-all \"$DISK\" && udevadm settle",
-            "n=1; EFI_N=''",
-            "if [ \"$IS_UEFI\" = \"1\" ]; then sgdisk -n \"${n}:0:+512M\" -t \"${n}:ef00\" -c \"${n}:EFI\" \"$DISK\"; EFI_N=\"$n\"; n=$((n+1)); else sgdisk -n \"${n}:0:+2M\" -t \"${n}:ef02\" -c \"${n}:BIOS_BOOT\" \"$DISK\"; n=$((n+1)); fi",
-            "SWAP_N=''",
-            "if [ \"$SWAP_GIB\" -gt 0 ]; then sgdisk -n \"${n}:0:+${SWAP_GIB}G\" -t \"${n}:8200\" -c \"${n}:SWAP\" \"$DISK\"; SWAP_N=\"$n\"; n=$((n+1)); fi",
-            "ROOT_N=''; HOME_N=''",
-            "if [ \"$SEP_HOME\" = \"1\" ]; then G=$(($(blockdev --getsz \"$DISK\") * 512 / 1024 / 1024 / 1024)); RG=40; [ \"$G\" -lt 90 ] && RG=$((G * 40 / 100)); [ \"$RG\" -lt 20 ] && RG=20; sgdisk -n \"${n}:0:+${RG}G\" -t \"${n}:8300\" -c \"${n}:ROOT\" \"$DISK\"; ROOT_N=\"$n\"; n=$((n+1)); sgdisk -n \"${n}:0:0\" -t \"${n}:8302\" -c \"${n}:HOME\" \"$DISK\"; HOME_N=\"$n\"; else sgdisk -n \"${n}:0:0\" -t \"${n}:8300\" -c \"${n}:ROOT\" \"$DISK\"; ROOT_N=\"$n\"; fi",
-            "partprobe \"$DISK\" || true; udevadm settle",
-            "pp() { case $DISK in *nvme[0-9]*n[0-9]*|*mmcblk[0-9]*) printf \"%sp%s\" \"$DISK\" \"$1\" ;; *) printf \"%s%s\" \"$DISK\" \"$1\" ;; esac; }",
-            "mkdir -p /run/sinergia-auto",
-            "pp \"$ROOT_N\" > /run/sinergia-auto/root_dev",
-            "[ -n \"$EFI_N\" ] && pp \"$EFI_N\" > /run/sinergia-auto/efi_dev || : > /run/sinergia-auto/efi_dev",
-            "[ -n \"$SWAP_N\" ] && pp \"$SWAP_N\" > /run/sinergia-auto/swap_dev || : > /run/sinergia-auto/swap_dev",
-            "[ -n \"$HOME_N\" ] && pp \"$HOME_N\" > /run/sinergia-auto/home_dev || : > /run/sinergia-auto/home_dev",
+            f'DISK="{pr.target_disk}"',
+            'for m in $(lsblk -ln -o MOUNTPOINT "$DISK" | awk \'NF\' | sort -r); do umount -R "$m" 2>/dev/null || true; done',
+            'for part in $(lsblk -ln -o PATH "$DISK" | tail -n +2); do swapoff "$part" 2>/dev/null || true; done',
+            'wipefs -af "$DISK" && sgdisk --zap-all "$DISK" && udevadm settle',
+            "n=1; EFI_N=''; SWAP_N=''; ROOT_N=''; HOME_N=''",
         ]
-        return chr(10).join(parts) + chr(10)
+
+        for spec in specs:
+            if not spec.sgdisk_type or not spec.sgdisk_size:
+                continue
+            lines.append(
+                f'sgdisk -n "${{n}}:0:{spec.sgdisk_size}" -t "${{n}}:{spec.sgdisk_type}" -c "${{n}}:{spec.name}" "$DISK"'
+            )
+            if spec.name == "EFI":
+                lines.append('EFI_N="$n"')
+            elif spec.name == "Swap":
+                lines.append('SWAP_N="$n"')
+            elif spec.name == "/":
+                lines.append('ROOT_N="$n"')
+            elif spec.name == "/home":
+                lines.append('HOME_N="$n"')
+            lines.append("n=$((n+1))")
+
+        lines.extend([
+            'partprobe "$DISK" || true; udevadm settle',
+            'pp() { case $DISK in *nvme[0-9]*n[0-9]*|*mmcblk[0-9]*) printf "%sp%s" "$DISK" "$1" ;; *) printf "%s%s" "$DISK" "$1" ;; esac; }',
+            "mkdir -p /run/sinergia-auto",
+            '[ -n "$ROOT_N" ] && pp "$ROOT_N" > /run/sinergia-auto/root_dev || : > /run/sinergia-auto/root_dev',
+            '[ -n "$EFI_N" ] && pp "$EFI_N" > /run/sinergia-auto/efi_dev || : > /run/sinergia-auto/efi_dev',
+            '[ -n "$SWAP_N" ] && pp "$SWAP_N" > /run/sinergia-auto/swap_dev || : > /run/sinergia-auto/swap_dev',
+            '[ -n "$HOME_N" ] && pp "$HOME_N" > /run/sinergia-auto/home_dev || : > /run/sinergia-auto/home_dev',
+        ])
+        return chr(10).join(lines) + chr(10)
 
     def _effective_manual_entries(self, pr) -> list[ManualPartitionAssignment]:
         if pr.manual_assignments:

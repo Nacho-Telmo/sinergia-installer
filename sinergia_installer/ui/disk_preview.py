@@ -218,23 +218,18 @@ class DiskLayoutPreview(QWidget):
         # 2. Barra inferior: simulación según modo
         target_segs: list[DiskSegment] = []
         if mode == "auto":
-            remaining = total
-            if is_uefi:
-                efi_sz = min(512 * 1024 * 1024, remaining)
-                target_segs.append(DiskSegment("EFI", efi_sz, "efi", "vfat /boot/efi"))
-                remaining -= efi_sz
-            if auto_swap and remaining > 0:
-                swap_sz = min(int(auto_swap_gib) * (1024 ** 3), remaining)
-                target_segs.append(DiskSegment("Swap", swap_sz, "swap", "linux-swap"))
-                remaining -= swap_sz
-            if remaining > 0:
-                if auto_separate_home:
-                    root_sz = int(remaining * 0.45)
-                    home_sz = remaining - root_sz
-                    target_segs.append(DiskSegment("/", root_sz, "root", root_fs))
-                    target_segs.append(DiskSegment("/home", home_sz, "home", home_fs))
-                else:
-                    target_segs.append(DiskSegment("/", remaining, "root", root_fs))
+            from sinergia_installer.core.auto_partition_plan import compute_auto_plan
+
+            for spec in compute_auto_plan(
+                total,
+                is_uefi=is_uefi,
+                auto_swap=auto_swap,
+                auto_swap_gib=auto_swap_gib,
+                auto_separate_home=auto_separate_home,
+                root_fs=root_fs,
+                home_fs=home_fs,
+            ):
+                target_segs.append(DiskSegment(spec.name, spec.size_bytes, spec.kind, spec.label))
             self.lbl_target.setText(f"Resultado con SinergiaLinux (Automático — borrar {disk_path})")
         else:
             assignments = manual_assignments or {}
